@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/cd_widget_background"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_blueprint_navy" />
+
+    <!-- CLOCK MODE -->
+    <LinearLayout
+        android:id="@+id/group_clock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="visible">
+
+        <TextView
+            android:id="@+id/clock_header"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="CLK // 2×2"
+            android:textColor="@color/bp_navy_line"
+            android:textSize="9sp" />
+
+        <TextClock
+            android:id="@+id/clock_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="monospace"
+            android:format12Hour="hh:mm"
+            android:format24Hour="HH:mm"
+            android:includeFontPadding="false"
+            android:textColor="@color/bp_navy_ink"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+
+        <TextClock
+            android:id="@+id/clock_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:format12Hour="EEE"
+            android:format24Hour="EEE"
+            android:textAllCaps="true"
+            android:textColor="@color/bp_navy_line"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextClock
+            android:id="@+id/clock_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:format12Hour="dd MMM yyyy"
+            android:format24Hour="dd MMM yyyy"
+            android:textAllCaps="true"
+            android:textColor="@color/bp_navy_muted"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- WEATHER MODE -->
+    <LinearLayout
+        android:id="@+id/group_weather"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/weather_tag"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="monospace"
+                android:text="WTH // LIVE"
+                android:textColor="@color/bp_navy_line"
+                android:textSize="9sp" />
+
+            <ImageButton
+                android:id="@+id/btn_refresh"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/cd_refresh_weather"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_bp_refresh"
+                android:tint="@color/bp_navy_line" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/weather_icon"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/cd_weather_icon"
+                android:src="@drawable/ic_bp_sun"
+                android:tint="@color/bp_navy_line" />
+
+            <TextView
+                android:id="@+id/weather_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="monospace"
+                android:text="--°"
+                android:textColor="@color/bp_navy_ink"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/weather_cond"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:text="SYNCING"
+            android:textColor="@color/bp_navy_line"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/weather_city"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:text="SAN FRANCISCO"
+            android:textColor="@color/bp_navy_muted"
+            android:textSize="9sp" />
+    </LinearLayout>
+
+    <!-- SYSTEM MODE -->
+    <LinearLayout
+        android:id="@+id/group_system"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/system_tag"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="monospace"
+                android:text="SYS // 2×2"
+                android:textColor="@color/bp_navy_line"
+                android:textSize="9sp" />
+
+            <ImageView
+                android:id="@+id/system_wifi_icon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="@string/cd_wifi_status"
+                android:src="@drawable/ic_bp_wifi"
+                android:tint="@color/bp_navy_line" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/system_battery"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:text="84%"
+            android:textColor="@color/bp_navy_ink"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/system_bar_image"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="4dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
+
+        <TextView
+            android:id="@+id/system_ram"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="monospace"
+            android:text="RAM: -- / -- GB"
+            android:textColor="@color/bp_navy_muted"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/system_wifi_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="monospace"
+            android:text="WIFI: ONLINE"
+            android:textColor="@color/bp_navy_line"
+            android:textSize="9sp" />
+    </LinearLayout>
+
+</FrameLayout>

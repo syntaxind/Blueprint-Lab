@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bp_navy_bg">#FF081C48</color>
+    <color name="bp_navy_surface">#FF0D2760</color>
+    <color name="bp_navy_line">#FF7CC4FA</color>
+    <color name="bp_navy_ink">#FFE8F5FF</color>
+    <color name="bp_navy_muted">#FF9EC5E8</color>
+
+    <color name="bp_steel_bg">#FF1C56A8</color>
+    <color name="bp_steel_surface">#FF2465C0</color>
+    <color name="bp_steel_line">#FFA8D8FF</color>
+    <color name="bp_steel_ink">#FFF4FAFF</color>
+    <color name="bp_steel_muted">#FFC7E2FB</color>
+
+    <color name="bp_paper_bg">#FFEEF5FD</color>
+    <color name="bp_paper_surface">#FFE0ECFA</color>
+    <color name="bp_paper_line">#FF1C56A8</color>
+    <color name="bp_paper_ink">#FF081C48</color>
+    <color name="bp_paper_muted">#FF3F6496</color>
+
+    <color name="bp_accent_cyan">#FF7CC4FA</color>
+    <color name="bp_accent_ok">#FF5CF2C2</color>
+    <color name="bp_accent_warn">#FFFFCF6E</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

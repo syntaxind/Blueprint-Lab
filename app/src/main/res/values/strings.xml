@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Blueprint Lab</string>
+
+    <!-- Widget Provider Labels & Descriptions -->
+    <string name="widget_1x1_label">Blueprint 1×1</string>
+    <string name="widget_1x1_desc">Compact CAD tile for clock, weather, or battery telemetry.</string>
+    <string name="widget_2x2_label">Blueprint 2×2</string>
+    <string name="widget_2x2_desc">Square drafting panel with digital clock, live weather, or system gauge.</string>
+    <string name="widget_4x1_label">Blueprint 4×1</string>
+    <string name="widget_4x1_desc">Wide horizontal telemetry strip for clock, weather, or status bar.</string>
+    <string name="widget_4x2_label">Blueprint 4×2</string>
+    <string name="widget_4x2_desc">Full CAD dashboard card featuring combo Clock, Weather &amp; System tags.</string>
+    <string name="widget_4x3_label">Blueprint 4×3</string>
+    <string name="widget_4x3_desc">Expanded blueprint command panel with full clock, weather &amp; telemetry.</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_refresh_weather">Refresh weather and widget telemetry</string>
+    <string name="cd_open_editor">Open Blueprint Widget Lab editor</string>
+    <string name="cd_widget_background">Blueprint widget wireframe background</string>
+    <string name="cd_weather_icon">Weather condition icon</string>
+    <string name="cd_wifi_status">Wi-Fi connection status</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_edit_widget">Edit widget configuration</string>
+    <string name="cd_pin_widget">Pin widget to home screen</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Blueprint Lab",
+  "description": "Customizable multi-size CAD blueprint home screen widgets for HyperOS 3 and Android 14-15 with live clock, Open-Meteo weather, system telemetry, and combo cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

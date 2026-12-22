@@ -1,0 +1,263 @@
+package com.example.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.widget.RemoteViews
+import com.example.MainActivity
+import com.example.R
+import com.example.data.SystemTelemetryReader
+import com.example.data.WeatherRepository
+import com.example.data.WidgetConfig
+import com.example.data.WidgetConfigRepository
+import com.example.data.WidgetSize
+import com.example.data.WidgetType
+import kotlin.math.roundToInt
+
+/**
+ * Central builder & updater for all 5 HyperOS 3-safe Blueprint widget sizes.
+ */
+object BlueprintWidgetUpdater {
+
+    const val ACTION_REFRESH_WIDGET = "com.example.action.REFRESH_WIDGET"
+
+    fun providerClassFor(size: WidgetSize): Class<*> = when (size) {
+        WidgetSize.S1X1 -> BlueprintWidget1x1Provider::class.java
+        WidgetSize.S2X2 -> BlueprintWidget2x2Provider::class.java
+        WidgetSize.S4X1 -> BlueprintWidget4x1Provider::class.java
+        WidgetSize.S4X2 -> BlueprintWidget4x2Provider::class.java
+        WidgetSize.S4X3 -> BlueprintWidget4x3Provider::class.java
+    }
+
+    fun layoutResFor(size: WidgetSize): Int = when (size) {
+        WidgetSize.S1X1 -> R.layout.widget_blueprint_1x1
+        WidgetSize.S2X2 -> R.layout.widget_blueprint_2x2
+        WidgetSize.S4X1 -> R.layout.widget_blueprint_4x1
+        WidgetSize.S4X2 -> R.layout.widget_blueprint_4x2
+        WidgetSize.S4X3 -> R.layout.widget_blueprint_4x3
+    }
+
+    fun getActiveWidgets(context: Context): List<Pair<Int, WidgetSize>> {
+        val manager = AppWidgetManager.getInstance(context)
+        val result = mutableListOf<Pair<Int, WidgetSize>>()
+        WidgetSize.entries.forEach { size ->
+            val ids = manager.getAppWidgetIds(ComponentName(context, providerClassFor(size)))
+            ids.forEach { id -> result.add(id to size) }
+        }
+        return result
+    }
+
+    fun updateAllWidgets(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        WidgetSize.entries.forEach { size ->
+            val ids = manager.getAppWidgetIds(ComponentName(context, providerClassFor(size)))
+            if (ids.isNotEmpty()) {
+                updateWidgets(context, manager, ids, size)
+            }
+        }
+    }
+
+    fun updateWidgets(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        size: WidgetSize,
+    ) {
+        val configRepo = WidgetConfigRepository(context)
+        val weatherRepo = WeatherRepository(context)
+        val sys = SystemTelemetryReader.read(context)
+
+        appWidgetIds.forEach { appWidgetId ->
+            val config = configRepo.getConfigSync(appWidgetId, size)
+            val weather = weatherRepo.getCachedWeather(config.cityName)
+            val views = buildRemoteViews(context, appWidgetId, config, weather.cityName, weather.tempDisplay, weather.conditionLabel, weather.humidityPercent, weather.windSpeedKmh, weather.iconRes, sys.batteryPercent, sys.isCharging, sys.usedRamGb, sys.totalRamGb, sys.freeStorageGb, sys.totalStorageGb, sys.isWifiConnected, sys.networkLabel)
+            manager.updateAppWidget(appWidgetId, views)
+        }
+    }
+
+    fun buildRemoteViews(
+        context: Context,
+        appWidgetId: Int,
+        config: WidgetConfig,
+        weatherCity: String,
+        weatherTemp: String,
+        weatherCondition: String,
+        weatherHumidity: Int,
+        weatherWindKmh: Double,
+        weatherIconRes: Int,
+        batteryPercent: Int,
+        isCharging: Boolean,
+        usedRamGb: Float,
+        totalRamGb: Float,
+        freeStorageGb: Float,
+        totalStorageGb: Float,
+        isWifiConnected: Boolean,
+        networkLabel: String,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, layoutResFor(config.size))
+        val theme = config.theme
+        val mode = config.effectiveType()
+
+        // 1. Render customized CAD wireframe background bitmap
+        val bgBitmap = BlueprintBitmapRenderer.renderBackground(config)
+        views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+
+        // 2. Wire click-to-configure PendingIntent on root
+        val openEditorIntent = Intent(context, MainActivity::class.java).apply {
+            action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra("extra_widget_size", config.size.id)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openEditorPending = PendingIntent.getActivity(
+            context,
+            appWidgetId.coerceAtLeast(1) * 10 + 1,
+            openEditorIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openEditorPending)
+
+        // 3. Wire refresh broadcast PendingIntent
+        val refreshIntent = Intent(context, providerClassFor(config.size)).apply {
+            action = ACTION_REFRESH_WIDGET
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        }
+        val refreshPending = PendingIntent.getBroadcast(
+            context,
+            appWidgetId.coerceAtLeast(1) * 10 + 2,
+            refreshIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        // 4. Toggle visible mode group
+        views.setViewVisibility(R.id.group_clock, if (mode == WidgetType.CLOCK) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.group_weather, if (mode == WidgetType.WEATHER) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.group_system, if (mode == WidgetType.SYSTEM) View.VISIBLE else View.GONE)
+        if (config.size.supportsCombo) {
+            views.setViewVisibility(R.id.group_combo, if (mode == WidgetType.COMBO) View.VISIBLE else View.GONE)
+        }
+
+        // 5. Segmented battery bar bitmap
+        val barBitmap = BlueprintBitmapRenderer.renderSegmentedBar(
+            percent = batteryPercent,
+            activeColor = if (isCharging) theme.accentOkColor else theme.inkColor,
+            trackColor = theme.lineColor,
+            segments = if (config.size == WidgetSize.S1X1) 6 else 14,
+        )
+
+        val batLabel = if (isCharging) "${batteryPercent}%+" else "${batteryPercent}%"
+        val ramLabel = "RAM ${String.format("%.1f", usedRamGb)}/${totalRamGb.roundToInt()}G"
+        val storageLabel = "ROM ${freeStorageGb.roundToInt()}/${totalStorageGb.roundToInt()}G FREE"
+        val wifiText = if (isWifiConnected) "WIFI: ON" else "NET: $networkLabel"
+
+        // 6. Populate Clock views
+        when (config.size) {
+            WidgetSize.S1X1 -> {
+                views.setTextColor(R.id.clock_hour, theme.inkColor)
+                views.setTextColor(R.id.clock_min, theme.lineColor)
+            }
+            WidgetSize.S2X2 -> {
+                views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setTextColor(R.id.clock_time, theme.inkColor)
+                views.setTextColor(R.id.clock_day, theme.lineColor)
+                views.setTextColor(R.id.clock_date, theme.mutedColor)
+            }
+            WidgetSize.S4X1 -> {
+                views.setTextColor(R.id.clock_time, theme.inkColor)
+                views.setTextColor(R.id.clock_day, theme.lineColor)
+                views.setTextColor(R.id.clock_date, theme.mutedColor)
+                views.setTextColor(R.id.clock_header, theme.lineColor)
+            }
+            WidgetSize.S4X2 -> {
+                views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setTextColor(R.id.clock_time, theme.inkColor)
+                views.setTextColor(R.id.clock_date, theme.mutedColor)
+            }
+            WidgetSize.S4X3 -> {
+                views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setTextColor(R.id.clock_time, theme.inkColor)
+                views.setTextColor(R.id.clock_day, theme.lineColor)
+                views.setTextColor(R.id.clock_date, theme.mutedColor)
+            }
+        }
+
+        // 7. Populate Weather views
+        views.setImageViewResource(R.id.weather_icon, weatherIconRes)
+        views.setInt(R.id.weather_icon, "setColorFilter", theme.lineColor)
+        views.setTextViewText(R.id.weather_temp, weatherTemp)
+        views.setTextColor(R.id.weather_temp, theme.inkColor)
+
+        if (config.size != WidgetSize.S1X1) {
+            views.setTextViewText(R.id.weather_city, weatherCity.uppercase())
+            views.setTextColor(R.id.weather_city, if (config.size == WidgetSize.S4X1 || config.size == WidgetSize.S4X2) theme.inkColor else theme.mutedColor)
+            views.setTextViewText(R.id.weather_cond, weatherCondition)
+            views.setTextColor(R.id.weather_cond, theme.lineColor)
+            views.setInt(R.id.btn_refresh, "setColorFilter", theme.lineColor)
+            views.setOnClickPendingIntent(R.id.btn_refresh, refreshPending)
+        }
+        if (config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
+            views.setTextColor(R.id.weather_tag, theme.lineColor)
+        }
+        if (config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
+            views.setTextViewText(R.id.weather_meta, "HUM ${weatherHumidity}% • WIND ${weatherWindKmh.roundToInt()} km/h")
+            views.setTextColor(R.id.weather_meta, theme.mutedColor)
+        }
+
+        // 8. Populate System views
+        views.setTextViewText(R.id.system_battery, batLabel)
+        views.setTextColor(R.id.system_battery, theme.inkColor)
+        views.setImageViewBitmap(R.id.system_bar_image, barBitmap)
+        if (config.size == WidgetSize.S1X1 || config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
+            views.setTextColor(R.id.system_tag, theme.lineColor)
+        }
+        if (config.size != WidgetSize.S1X1) {
+            views.setTextViewText(R.id.system_ram, if (config.size == WidgetSize.S4X1) "$ramLabel • $storageLabel" else ramLabel)
+            views.setTextColor(R.id.system_ram, theme.mutedColor)
+            views.setTextViewText(R.id.system_wifi_text, if (config.size == WidgetSize.S4X1) networkLabel else wifiText)
+            views.setTextColor(R.id.system_wifi_text, if (isWifiConnected) theme.accentOkColor else theme.lineColor)
+        }
+        if (config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X1) {
+            views.setInt(R.id.system_wifi_icon, "setColorFilter", if (isWifiConnected) theme.accentOkColor else theme.mutedColor)
+        }
+        if (config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
+            views.setTextViewText(R.id.system_storage, storageLabel)
+            views.setTextColor(R.id.system_storage, theme.mutedColor)
+        }
+
+        // 9. Populate Combo views (4x2 and 4x3)
+        if (config.size.supportsCombo) {
+            views.setTextColor(R.id.combo_header, theme.lineColor)
+            views.setInt(R.id.combo_btn_refresh, "setColorFilter", theme.lineColor)
+            views.setOnClickPendingIntent(R.id.combo_btn_refresh, refreshPending)
+            views.setTextColor(R.id.combo_clock_time, theme.inkColor)
+            views.setTextColor(R.id.combo_clock_date, theme.mutedColor)
+            views.setImageViewResource(R.id.combo_weather_icon, weatherIconRes)
+            views.setInt(R.id.combo_weather_icon, "setColorFilter", theme.lineColor)
+            views.setTextViewText(R.id.combo_weather_temp, weatherTemp)
+            views.setTextColor(R.id.combo_weather_temp, theme.inkColor)
+            views.setTextViewText(R.id.combo_weather_city, weatherCity.uppercase())
+            views.setTextColor(R.id.combo_weather_city, theme.inkColor)
+            views.setTextViewText(R.id.combo_weather_cond, weatherCondition)
+            views.setTextColor(R.id.combo_weather_cond, theme.lineColor)
+            views.setTextViewText(R.id.combo_sys_battery, "BAT $batLabel")
+            views.setTextColor(R.id.combo_sys_battery, theme.inkColor)
+            views.setImageViewBitmap(R.id.combo_bar_image, barBitmap)
+            val comboTag = if (config.size == WidgetSize.S4X3) {
+                "$networkLabel • $ramLabel • ROM ${freeStorageGb.roundToInt()}G"
+            } else {
+                "$networkLabel • RAM ${String.format("%.1f", usedRamGb)}G"
+            }
+            views.setTextViewText(R.id.combo_sys_tag, comboTag)
+            views.setTextColor(R.id.combo_sys_tag, theme.lineColor)
+            if (config.size == WidgetSize.S4X3) {
+                views.setTextViewText(R.id.combo_weather_meta, "HUM ${weatherHumidity}% • WIND ${weatherWindKmh.roundToInt()} km/h")
+                views.setTextColor(R.id.combo_weather_meta, theme.mutedColor)
+            }
+        }
+
+        return views
+    }
+}
