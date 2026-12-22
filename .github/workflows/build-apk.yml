@@ -25,8 +25,29 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: ${SDK_ROOT}"
+
+          SDKMANAGER=""
+          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+
+          if [ -n "${SDKMANAGER}" ]; then
+            echo "Found sdkmanager: ${SDKMANAGER}"
+            set +o pipefail
+            yes | "${SDKMANAGER}" --licenses >/dev/null || true
+            set -o pipefail
+            "${SDKMANAGER}" "platform-tools" || true
+          else
+            echo "sdkmanager not found, relying on Gradle auto-download."
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
