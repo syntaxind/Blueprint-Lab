@@ -354,13 +354,16 @@ object BlueprintWidgetUpdater {
             views.setViewVisibility(R.id.weather_temp, View.VISIBLE)
         }
 
+        views.setOnClickPendingIntent(R.id.weather_icon, refreshPending)
+        views.setOnClickPendingIntent(R.id.weather_temp_png, refreshPending)
+        views.setOnClickPendingIntent(R.id.weather_temp, refreshPending)
+
         if (config.size != WidgetSize.S1X1) {
             views.setTextViewText(R.id.weather_city, weatherCity.uppercase())
             views.setTextColor(R.id.weather_city, if (config.size == WidgetSize.S4X1 || config.size == WidgetSize.S4X2) theme.inkColor else theme.mutedColor)
             views.setTextViewText(R.id.weather_cond, weatherCondition)
             views.setTextColor(R.id.weather_cond, theme.lineColor)
-            views.setInt(R.id.btn_refresh, "setColorFilter", theme.lineColor)
-            views.setOnClickPendingIntent(R.id.btn_refresh, refreshPending)
+            views.setViewVisibility(R.id.btn_refresh, View.GONE)
         }
         if (config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
             views.setTextColor(R.id.weather_tag, theme.lineColor)
@@ -396,10 +399,11 @@ object BlueprintWidgetUpdater {
         // 9. Populate Combo views (4x2 and 4x3)
         if (config.size.supportsCombo) {
             views.setTextColor(R.id.combo_header, theme.lineColor)
-            // Keep INVISIBLE instead of GONE so combo_btn_refresh stays pinned at top-right
-            views.setViewVisibility(R.id.combo_header, if (showHeader) View.VISIBLE else View.INVISIBLE)
-            views.setInt(R.id.combo_btn_refresh, "setColorFilter", theme.lineColor)
-            views.setOnClickPendingIntent(R.id.combo_btn_refresh, refreshPending)
+            views.setViewVisibility(R.id.combo_header, headerVis)
+            views.setViewVisibility(R.id.combo_btn_refresh, View.GONE)
+            views.setOnClickPendingIntent(R.id.combo_weather_icon, refreshPending)
+            views.setOnClickPendingIntent(R.id.combo_weather_temp_png, refreshPending)
+            views.setOnClickPendingIntent(R.id.combo_weather_temp, refreshPending)
             views.setTextColor(R.id.combo_clock_time, theme.inkColor)
             if (clockDigitsBitmap != null) {
                 views.setImageViewBitmap(R.id.combo_clock_png_image, clockDigitsBitmap)

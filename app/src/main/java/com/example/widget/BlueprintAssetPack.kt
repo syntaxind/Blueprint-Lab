@@ -447,6 +447,9 @@ object BlueprintAssetPack {
             val widthPx: Int = 0,
         )
 
+        val wireStroke = (targetHeightPx * 0.036f).coerceAtLeast(1.6f)
+        val degreeRadius = (targetHeightPx * 0.068f).coerceAtLeast(3f)
+
         val glyphs = mutableListOf<Glyph>()
         var hasDigit = false
         for (ch in tempText) {
@@ -459,25 +462,32 @@ object BlueprintAssetPack {
                     hasDigit = true
                 }
                 ch == '-' -> {
-                    val w = (targetHeightPx * 0.34f).toInt().coerceAtLeast(12)
+                    val w = (targetHeightPx * 0.30f).toInt().coerceAtLeast(10)
                     glyphs.add(Glyph('-', null, w))
                 }
                 ch == '°' -> {
-                    val w = (targetHeightPx * 0.28f).toInt().coerceAtLeast(12)
+                    val w = (degreeRadius * 2f + wireStroke * 2f + 1f).toInt().coerceAtLeast(8)
                     glyphs.add(Glyph('°', null, w))
                 }
             }
         }
         if (!hasDigit || glyphs.isEmpty()) return null
 
-        val gap = (targetHeightPx * 0.06f).toInt().coerceAtLeast(2)
-        val totalWidth = glyphs.sumOf { it.widthPx } + gap * (glyphs.size - 1)
+        val digitGap = (targetHeightPx * 0.06f).toInt().coerceAtLeast(2)
+        val degreeGap = (targetHeightPx * 0.015f).toInt().coerceAtLeast(1)
+        val gaps = glyphs.indices.map { idx ->
+            when {
+                idx >= glyphs.lastIndex -> 0
+                glyphs[idx + 1].kind == '°' -> degreeGap
+                else -> digitGap
+            }
+        }
+        val totalWidth = glyphs.sumOf { it.widthPx } + gaps.sum()
         val out = Bitmap.createBitmap(totalWidth.coerceAtLeast(1), targetHeightPx, Bitmap.Config.ARGB_8888)
         out.eraseColor(Color.TRANSPARENT)
 
         val canvas = Canvas(out)
         val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val wireStroke = (targetHeightPx * 0.048f).coerceAtLeast(2f)
         val wirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(235, Color.red(strokeColor), Color.green(strokeColor), Color.blue(strokeColor))
             style = Paint.Style.STROKE
@@ -492,7 +502,7 @@ object BlueprintAssetPack {
                     canvas.drawBitmap(bmp, null, Rect(x, 0, x + glyph.widthPx, targetHeightPx), bmpPaint)
                 }
                 '-' -> {
-                    val barH = (targetHeightPx * 0.11f).coerceAtLeast(4f)
+                    val barH = (targetHeightPx * 0.10f).coerceAtLeast(3.5f)
                     val top = targetHeightPx / 2f - barH / 2f
                     val rect = android.graphics.RectF(
                         x + wireStroke,
@@ -503,13 +513,12 @@ object BlueprintAssetPack {
                     canvas.drawRoundRect(rect, barH / 2f, barH / 2f, wirePaint)
                 }
                 '°' -> {
-                    val r = (targetHeightPx * 0.105f).coerceAtLeast(4f)
-                    val cx = x + r + wireStroke
-                    val cy = r + wireStroke + (targetHeightPx * 0.04f)
-                    canvas.drawCircle(cx, cy, r, wirePaint)
+                    val cx = x + degreeRadius + wireStroke
+                    val cy = degreeRadius + wireStroke + (targetHeightPx * 0.055f)
+                    canvas.drawCircle(cx, cy, degreeRadius, wirePaint)
                 }
             }
-            x += glyph.widthPx + if (idx < glyphs.lastIndex) gap else 0
+            x += glyph.widthPx + gaps[idx]
         }
         return out
     }

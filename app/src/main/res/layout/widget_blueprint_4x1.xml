@@ -165,7 +165,8 @@
             android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_bp_refresh"
-            android:tint="@color/bp_navy_line" />
+            android:tint="@color/bp_navy_line"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- SYSTEM MODE -->

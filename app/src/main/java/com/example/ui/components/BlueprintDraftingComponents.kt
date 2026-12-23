@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
@@ -495,12 +494,6 @@ fun BlueprintLivePreview(
                                                     modifier = Modifier.align(Alignment.TopStart),
                                                 )
                                             }
-                                            Icon(
-                                                Icons.Rounded.Refresh,
-                                                contentDescription = null,
-                                                tint = lineColor,
-                                                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
-                                            )
                                             Column(
                                                 modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -649,7 +642,6 @@ fun BlueprintLivePreview(
                                             Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text("$wCond • OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(18.dp))
                                     }
                                     WidgetType.SYSTEM -> {
                                         Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = inkColor)
@@ -698,18 +690,13 @@ fun BlueprintLivePreview(
                             ) {
                                 when (mode) {
                                     WidgetType.COMBO -> {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            if (showHeader) {
-                                                Text(
-                                                    if (isTall) "BLUEPRINT COMMAND // 4×3" else "BP-4×2 // LIVE TELEMETRY",
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontSize = 9.sp,
-                                                    color = lineColor,
-                                                )
-                                            } else {
-                                                Spacer(Modifier.width(1.dp))
-                                            }
-                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
+                                        if (showHeader) {
+                                            Text(
+                                                if (isTall) "BLUEPRINT COMMAND // 4×3" else "BP-4×2 // LIVE TELEMETRY",
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontSize = 9.sp,
+                                                color = lineColor,
+                                            )
                                         }
 
                                         if (isTall) {
@@ -876,12 +863,6 @@ fun BlueprintLivePreview(
                                                     modifier = Modifier.align(Alignment.TopStart),
                                                 )
                                             }
-                                            Icon(
-                                                Icons.Rounded.Refresh,
-                                                contentDescription = null,
-                                                tint = lineColor,
-                                                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
-                                            )
                                             if (isTall) {
                                                 Column(
                                                     modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
