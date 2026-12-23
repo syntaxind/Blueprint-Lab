@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,6 +79,10 @@ fun EditorScreen(
     onRefreshWeather: () -> Unit,
     onSaveConfig: () -> Unit,
     onPinWidget: () -> Unit,
+    onImportAssets: (List<Uri>) -> Unit,
+    onImportSingleAsset: (String, Uri) -> Unit,
+    onDeleteSingleAsset: (String) -> Unit,
+    onClearAllAssets: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cfg = state.config
@@ -124,6 +129,10 @@ fun EditorScreen(
                         onGridOpacityChange = onGridOpacityChange,
                         onShowCornerTicksChange = onShowCornerTicksChange,
                         onOpenCityDialog = onOpenCityDialog,
+                        onImportAssets = onImportAssets,
+                        onImportSingleAsset = onImportSingleAsset,
+                        onDeleteSingleAsset = onDeleteSingleAsset,
+                        onClearAllAssets = onClearAllAssets,
                     )
                 }
             }
@@ -148,6 +157,10 @@ fun EditorScreen(
                     onGridOpacityChange = onGridOpacityChange,
                     onShowCornerTicksChange = onShowCornerTicksChange,
                     onOpenCityDialog = onOpenCityDialog,
+                    onImportAssets = onImportAssets,
+                    onImportSingleAsset = onImportSingleAsset,
+                    onDeleteSingleAsset = onDeleteSingleAsset,
+                    onClearAllAssets = onClearAllAssets,
                 )
                 ActionButtonsRow(
                     isConfigureMode = state.isConfigureMode,
@@ -215,6 +228,7 @@ private fun PreviewSection(
             config = state.config,
             weather = state.weather,
             system = state.system,
+            assetVersion = state.assetVersion,
         )
     }
 }
@@ -232,6 +246,10 @@ private fun ControlsColumn(
     onGridOpacityChange: (Float) -> Unit,
     onShowCornerTicksChange: (Boolean) -> Unit,
     onOpenCityDialog: () -> Unit,
+    onImportAssets: (List<Uri>) -> Unit,
+    onImportSingleAsset: (String, Uri) -> Unit,
+    onDeleteSingleAsset: (String) -> Unit,
+    onClearAllAssets: () -> Unit,
 ) {
     val cfg = state.config
 
@@ -486,31 +504,13 @@ private fun ControlsColumn(
         }
     }
 
-    BlueprintWireCard(
-        headerTag = "05 // MAML ASSET PACK HOOK",
-        headerTrail = "${state.assetPackStatus.totalFound}/${state.assetPackStatus.expectedTotal} PNG",
-    ) {
-        Text(
-            "Drop extracted .mtz PNGs into app/src/main/res/drawable-nodpi/ (fallback vectors stay active until present):",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "• Digits (${state.assetPackStatus.digitPngCount}/11): digit_0..digit_9.png, digit_colon.png",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (state.assetPackStatus.hasCompleteClockDigits) BpStatusOk else BpLineCyan,
-        )
-        Text(
-            "• Weather (${state.assetPackStatus.weatherPngCount}/6): wth_sun, wth_moon, wth_cloud, wth_rain, wth_snow, wth_storm.png",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (state.assetPackStatus.weatherPngCount > 0) BpStatusOk else BpLineCyan,
-        )
-        Text(
-            "• Frames (${state.assetPackStatus.framePngCount}/5): frame_1x1, frame_2x2, frame_4x1, frame_4x2 (or frame_2x4), frame_4x3.png",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (state.assetPackStatus.framePngCount > 0) BpStatusOk else BpLineCyan,
-        )
-    }
+    com.example.ui.components.AssetPackImportCard(
+        status = state.assetPackStatus,
+        onImportMultiple = onImportAssets,
+        onImportSingle = onImportSingleAsset,
+        onDeleteSingle = onDeleteSingleAsset,
+        onClearAll = onClearAllAssets,
+    )
 
     BlueprintWireCard(
         headerTag = "06 // WEATHER LOCATION",

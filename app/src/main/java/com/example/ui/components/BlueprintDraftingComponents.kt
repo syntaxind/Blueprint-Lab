@@ -219,6 +219,7 @@ fun BlueprintLivePreview(
     config: WidgetConfig,
     weather: WeatherSnapshot?,
     system: SystemSnapshot?,
+    assetVersion: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -278,6 +279,7 @@ fun BlueprintLivePreview(
         config.borderThicknessDp,
         config.gridOpacity,
         config.showCornerTicks,
+        assetVersion,
     ) {
         com.example.widget.BlueprintBitmapRenderer.renderBackground(context, config)
     }

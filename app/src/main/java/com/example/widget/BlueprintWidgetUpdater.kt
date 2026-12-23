@@ -245,17 +245,13 @@ object BlueprintWidgetUpdater {
             }
         }
 
-        // 7. Populate Weather views (custom PNG from res/drawable-nodpi/ or wireframe vector fallback)
-        val (resolvedWeatherIcon, isCustomWeatherPng) = BlueprintAssetPack.resolveWeatherIcon(
-            context = context,
-            weatherCode = weatherCode,
-            isDay = weatherIsDay,
-            fallbackRes = weatherIconRes,
-        )
-        views.setImageViewResource(R.id.weather_icon, resolvedWeatherIcon)
-        if (isCustomWeatherPng) {
+        // 7. Populate Weather views (phone-imported PNG > bundled nodpi > vector fallback)
+        val customWeatherBmp = BlueprintAssetPack.loadWeatherBitmap(context, weatherCode, weatherIsDay)
+        if (customWeatherBmp != null) {
+            views.setImageViewBitmap(R.id.weather_icon, customWeatherBmp)
             views.setInt(R.id.weather_icon, "setColorFilter", 0)
         } else {
+            views.setImageViewResource(R.id.weather_icon, weatherIconRes)
             views.setInt(R.id.weather_icon, "setColorFilter", theme.lineColor)
         }
         views.setTextViewText(R.id.weather_temp, weatherTemp)
@@ -313,10 +309,11 @@ object BlueprintWidgetUpdater {
                 views.setViewVisibility(R.id.combo_clock_time, View.VISIBLE)
             }
             views.setTextColor(R.id.combo_clock_date, theme.mutedColor)
-            views.setImageViewResource(R.id.combo_weather_icon, resolvedWeatherIcon)
-            if (isCustomWeatherPng) {
+            if (customWeatherBmp != null) {
+                views.setImageViewBitmap(R.id.combo_weather_icon, customWeatherBmp)
                 views.setInt(R.id.combo_weather_icon, "setColorFilter", 0)
             } else {
+                views.setImageViewResource(R.id.combo_weather_icon, weatherIconRes)
                 views.setInt(R.id.combo_weather_icon, "setColorFilter", theme.lineColor)
             }
             views.setTextViewText(R.id.combo_weather_temp, weatherTemp)

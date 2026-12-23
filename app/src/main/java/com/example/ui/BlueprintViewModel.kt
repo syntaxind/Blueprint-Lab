@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -56,6 +57,7 @@ data class BlueprintUiState(
     val showPinFallbackDialog: Boolean = false,
     val statusMessage: String? = null,
     val assetPackStatus: AssetPackStatus = AssetPackStatus(0, 0, 0),
+    val assetVersion: Int = 0,
 )
 
 class BlueprintViewModel(application: Application) : AndroidViewModel(application) {
@@ -367,5 +369,71 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun clearStatusMessage() {
         _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    fun importAssetUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val (imported, unmatched) = BlueprintAssetPack.importMultiple(appContext, uris)
+            val status = BlueprintAssetPack.inspect(appContext)
+            BlueprintWidgetUpdater.updateAllWidgets(appContext)
+            val msg = when {
+                imported > 0 && unmatched.isEmpty() -> "Imported $imported PNG asset(s) to widgets!"
+                imported > 0 -> "Imported $imported PNG(s). Skipped: ${unmatched.take(3).joinToString(", ")}"
+                else -> "No matching names. Tap individual slots below to assign any image."
+            }
+            _uiState.update {
+                it.copy(
+                    assetPackStatus = status,
+                    assetVersion = it.assetVersion + 1,
+                    statusMessage = msg,
+                )
+            }
+        }
+    }
+
+    fun importSingleAsset(slotKey: String, uri: Uri) {
+        viewModelScope.launch {
+            val ok = BlueprintAssetPack.importSingle(appContext, slotKey, uri)
+            val status = BlueprintAssetPack.inspect(appContext)
+            if (ok) BlueprintWidgetUpdater.updateAllWidgets(appContext)
+            _uiState.update {
+                it.copy(
+                    assetPackStatus = status,
+                    assetVersion = it.assetVersion + 1,
+                    statusMessage = if (ok) "Assigned image to $slotKey" else "Failed to decode image",
+                )
+            }
+        }
+    }
+
+    fun deleteSingleAsset(slotKey: String) {
+        viewModelScope.launch {
+            BlueprintAssetPack.deleteImported(appContext, slotKey)
+            val status = BlueprintAssetPack.inspect(appContext)
+            BlueprintWidgetUpdater.updateAllWidgets(appContext)
+            _uiState.update {
+                it.copy(
+                    assetPackStatus = status,
+                    assetVersion = it.assetVersion + 1,
+                    statusMessage = "Removed custom $slotKey (vector fallback active)",
+                )
+            }
+        }
+    }
+
+    fun clearAllImportedAssets() {
+        viewModelScope.launch {
+            BlueprintAssetPack.clearAllImported(appContext)
+            val status = BlueprintAssetPack.inspect(appContext)
+            BlueprintWidgetUpdater.updateAllWidgets(appContext)
+            _uiState.update {
+                it.copy(
+                    assetPackStatus = status,
+                    assetVersion = it.assetVersion + 1,
+                    statusMessage = "Cleared all imported PNGs (vector defaults active)",
+                )
+            }
+        }
     }
 }

@@ -237,6 +237,10 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                                 onPinWidget = { viewModel.requestPinWidget() },
+                                                onImportAssets = viewModel::importAssetUris,
+                                                onImportSingleAsset = viewModel::importSingleAsset,
+                                                onDeleteSingleAsset = viewModel::deleteSingleAsset,
+                                                onClearAllAssets = viewModel::clearAllImportedAssets,
                                             )
                                             LabTab.WIDGETS -> WidgetsCatalogScreen(
                                                 state = state,
