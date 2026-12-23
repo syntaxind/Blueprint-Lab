@@ -3,10 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,9 +43,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +62,8 @@ import com.example.ui.theme.BpLineSoft
 import com.example.ui.theme.BpNavyBg
 import com.example.ui.theme.BpNavySurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.widget.BlueprintAssetPack
+import com.example.widget.BlueprintBitmapRenderer
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -269,6 +275,19 @@ fun BlueprintLivePreview(
     val isWifi = system?.isWifiConnected ?: true
 
     val context = androidx.compose.ui.platform.LocalContext.current
+    val hasCustomFrame = remember(config.size, assetVersion) {
+        BlueprintAssetPack.hasFrameFor(context, config.size)
+    }
+    val clockDigitsBitmap = remember(config.size, timeText, assetVersion) {
+        if (mode == WidgetType.CLOCK || mode == WidgetType.COMBO) {
+            BlueprintAssetPack.renderClockDigitsBitmap(context, config.size, timeText)
+        } else {
+            null
+        }
+    }
+    val customWeatherBmp = remember(weather?.weatherCode, weather?.isDay, assetVersion) {
+        weather?.let { BlueprintAssetPack.loadWeatherBitmap(context, it.weatherCode, it.isDay) }
+    }
     val previewFrameBitmap = remember(
         config.size,
         config.type,
@@ -281,7 +300,7 @@ fun BlueprintLivePreview(
         config.showCornerTicks,
         assetVersion,
     ) {
-        com.example.widget.BlueprintBitmapRenderer.renderBackground(context, config)
+        BlueprintBitmapRenderer.renderBackground(context, config)
     }
 
     val maxPreviewWidth = when (config.size) {
@@ -292,14 +311,8 @@ fun BlueprintLivePreview(
         WidgetSize.S4X3 -> 336.dp
     }
 
-    val innerPadH = when (config.frameStyle) {
-        com.example.data.FrameStyle.MAML_CAD_BRACKET -> if (config.size == WidgetSize.S1X1) 8.dp else 18.dp
-        else -> 12.dp
-    }
-    val innerPadV = when (config.frameStyle) {
-        com.example.data.FrameStyle.MAML_CAD_BRACKET -> if (config.size == WidgetSize.S1X1) 8.dp else 14.dp
-        else -> 10.dp
-    }
+    val (safePadXFrac, safePadYFrac) = BlueprintAssetPack.innerSafePaddingFractions(config.size)
+    val useSafeRect = hasCustomFrame || config.frameStyle == com.example.data.FrameStyle.MAML_CAD_BRACKET
 
     // Outer technical wallpaper-simulation stage so user sees true 0% transparency
     Box(
@@ -352,296 +365,477 @@ fun BlueprintLivePreview(
                 )
             }
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .widthIn(max = maxPreviewWidth)
                     .fillMaxWidth()
                     .aspectRatio(config.size.aspectRatio),
             ) {
+                val safePadH = if (useSafeRect) maxWidth * safePadXFrac else 12.dp
+                val safePadV = if (useSafeRect) maxHeight * safePadYFrac else 10.dp
+
                 // Exact same transparent-capable MAML CAD Bitmap used on HyperOS 3 home screen
-                androidx.compose.foundation.Image(
+                Image(
                     bitmap = remember(previewFrameBitmap) {
                         previewFrameBitmap.asImageBitmap()
                     },
                     contentDescription = stringResource(R.string.cd_widget_background),
-                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                    contentScale = ContentScale.FillBounds,
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                // Content matching exact size & mode (padded inside CAD brackets & dimension arrows)
+                // Content matching exact size & mode inside consistent inner safe rect
                 val wCity = (weather?.cityName ?: config.cityName).uppercase(Locale.getDefault())
                 val wTemp = weather?.tempDisplay ?: "--°"
                 val wCond = weather?.conditionLabel ?: "SYNCING"
                 val wIcon = weather?.iconRes ?: R.drawable.ic_bp_sun
                 val wMeta = weather?.let { "HUM ${it.humidityPercent}% • WIND ${it.windSpeedKmh.roundToInt()} km/h" } ?: "OPEN-METEO"
+                val showHeader = config.showHeaderTag
+
+                val applyZeroPadFor1x1Png = config.size == WidgetSize.S1X1 && mode == WidgetType.CLOCK && clockDigitsBitmap != null
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = innerPadH, vertical = innerPadV),
+                        .padding(
+                            horizontal = if (applyZeroPadFor1x1Png) 0.dp else safePadH,
+                            vertical = if (applyZeroPadFor1x1Png) 0.dp else safePadV,
+                        ),
                 ) {
-                when (config.size) {
-                    WidgetSize.S1X1 -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            when (mode) {
-                                WidgetType.WEATHER -> {
-                                    Icon(
-                                        painter = painterResource(wIcon),
-                                        contentDescription = stringResource(R.string.cd_weather_icon),
-                                        tint = lineColor,
-                                        modifier = Modifier.size(30.dp),
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = wTemp,
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp,
-                                        color = inkColor,
-                                    )
-                                }
-                                WidgetType.SYSTEM -> {
-                                    Text("BAT", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                    Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = inkColor)
-                                    Spacer(Modifier.height(5.dp))
-                                    BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 6, modifier = Modifier.fillMaxWidth(0.75f))
-                                }
-                                else -> {
-                                    Text(hourText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 28.sp, color = inkColor)
-                                    Text(minText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 28.sp, color = lineColor)
-                                }
-                            }
-                        }
-                    }
-
-                    WidgetSize.S2X2 -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            when (mode) {
-                                WidgetType.WEATHER -> {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("WTH // LIVE", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(34.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
-                                    }
-                                    Column {
-                                        Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                WidgetType.SYSTEM -> {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("SYS // 2×2", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                        Icon(if (isWifi) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = if (isWifi) okColor else mutedColor, modifier = Modifier.size(14.dp))
-                                    }
-                                    Column {
-                                        Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
-                                        Spacer(Modifier.height(6.dp))
-                                        BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 10, modifier = Modifier.fillMaxWidth())
-                                    }
-                                    Column {
-                                        Text(ramLabel, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
-                                        Text("WIFI: ${if (isWifi) "ONLINE" else wifiLabel}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
-                                    }
-                                }
-                                else -> {
-                                    Text("CLK // 2×2", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                    Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = inkColor)
-                                    Column {
-                                        Text(dayText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = lineColor)
-                                        Text(dateText, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    WidgetSize.S4X1 -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            when (mode) {
-                                WidgetType.WEATHER -> {
-                                    Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(28.dp))
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = inkColor)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("$wCond • OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(18.dp))
-                                }
-                                WidgetType.SYSTEM -> {
-                                    Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = inkColor)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 12, modifier = Modifier.fillMaxWidth())
+                    when (config.size) {
+                        WidgetSize.S1X1 -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                when (mode) {
+                                    WidgetType.WEATHER -> {
+                                        if (customWeatherBmp != null) {
+                                            Image(
+                                                bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                contentDescription = stringResource(R.string.cd_weather_icon),
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(30.dp),
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(wIcon),
+                                                contentDescription = stringResource(R.string.cd_weather_icon),
+                                                tint = lineColor,
+                                                modifier = Modifier.size(30.dp),
+                                            )
+                                        }
                                         Spacer(Modifier.height(4.dp))
-                                        Text("$ramLabel • $romLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                        Text(
+                                            text = wTemp,
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp,
+                                            color = inkColor,
+                                        )
                                     }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(if (isWifi) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = if (isWifi) okColor else mutedColor, modifier = Modifier.size(16.dp))
-                                        Text(wifiLabel, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = if (isWifi) okColor else lineColor)
+                                    WidgetType.SYSTEM -> {
+                                        if (showHeader) {
+                                            Text("BAT", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                        }
+                                        Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = inkColor)
+                                        Spacer(Modifier.height(5.dp))
+                                        BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 6, modifier = Modifier.fillMaxWidth(0.75f))
                                     }
-                                }
-                                else -> {
-                                    Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
-                                    Spacer(Modifier.width(14.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(fullDayText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = lineColor, maxLines = 1)
-                                        Text(dateText, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor, maxLines = 1)
+                                    else -> {
+                                        if (clockDigitsBitmap != null) {
+                                            Image(
+                                                bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                contentDescription = timeText,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Text(hourText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 28.sp, color = inkColor)
+                                            Text(minText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 28.sp, color = lineColor)
+                                        }
                                     }
-                                    Text("4×1", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
                                 }
                             }
                         }
-                    }
 
-                    WidgetSize.S4X2, WidgetSize.S4X3 -> {
-                        val isTall = config.size == WidgetSize.S4X3
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            when (mode) {
-                                WidgetType.COMBO -> {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            if (isTall) "BLUEPRINT COMMAND // 4×3" else "BP-4×2 // LIVE TELEMETRY",
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 9.sp,
-                                            color = lineColor,
-                                        )
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
-                                    }
-
-                                    if (isTall) {
-                                        Row(verticalAlignment = Alignment.Bottom) {
-                                            Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 44.sp, color = inkColor)
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(Modifier.padding(bottom = 6.dp)) {
-                                                Text(dayText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = lineColor)
-                                                Text(shortDateText, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
+                        WidgetSize.S2X2 -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = if (mode == WidgetType.CLOCK) Arrangement.Center else Arrangement.SpaceBetween,
+                                horizontalAlignment = if (mode == WidgetType.CLOCK) Alignment.CenterHorizontally else Alignment.Start,
+                            ) {
+                                when (mode) {
+                                    WidgetType.WEATHER -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            if (showHeader) {
+                                                Text("WTH // LIVE", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
                                             }
+                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
                                         }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(30.dp))
+                                            if (customWeatherBmp != null) {
+                                                Image(
+                                                    bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                    contentDescription = stringResource(R.string.cd_weather_icon),
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(34.dp),
+                                                )
+                                            } else {
+                                                Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(34.dp))
+                                            }
                                             Spacer(Modifier.width(10.dp))
                                             Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
-                                            Spacer(Modifier.width(12.dp))
-                                            Column {
-                                                Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                                Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = mutedColor)
-                                            }
                                         }
                                         Column {
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("BATTERY $batLabel", fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = inkColor)
-                                                Text("$wifiLabel • $ramLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
-                                            }
-                                            Spacer(Modifier.height(5.dp))
-                                            BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 16, modifier = Modifier.fillMaxWidth())
+                                            Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                    } else {
-                                        Row(
+                                    }
+                                    WidgetType.SYSTEM -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            if (showHeader) {
+                                                Text("SYS // 2×2", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
+                                            }
+                                            Icon(if (isWifi) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = if (isWifi) okColor else mutedColor, modifier = Modifier.size(14.dp))
+                                        }
+                                        Column {
+                                            Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                            Spacer(Modifier.height(6.dp))
+                                            BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 10, modifier = Modifier.fillMaxWidth())
+                                        }
+                                        Column {
+                                            Text(ramLabel, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                            Text("WIFI: ${if (isWifi) "ONLINE" else wifiLabel}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
+                                        }
+                                    }
+                                    else -> {
+                                        if (showHeader) {
+                                            Text(
+                                                "CLK // 2×2",
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontSize = 9.sp,
+                                                color = lineColor,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                            )
+                                        }
+                                        if (clockDigitsBitmap != null) {
+                                            Image(
+                                                bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                contentDescription = timeText,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            )
+                                        } else {
+                                            Text(
+                                                timeText,
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 34.sp,
+                                                color = inkColor,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            "$fullDayText • $dateText",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 9.sp,
+                                            color = mutedColor,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column {
-                                                Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 36.sp, color = inkColor)
-                                                Text("$dayText • $shortDateText", fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
-                                            }
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(22.dp))
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = inkColor)
-                                                }
-                                                Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = mutedColor)
-                                            }
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text("BAT $batLabel", fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, color = inkColor)
-                                            Spacer(Modifier.width(8.dp))
-                                            BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 12, modifier = Modifier.weight(1f))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("$wifiLabel • ${ramLabel.take(8)}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
-                                        }
+                                        )
                                     }
                                 }
-                                WidgetType.CLOCK -> {
-                                    Text("CHRONO // ${config.size.label}", fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor, modifier = Modifier.align(Alignment.CenterHorizontally))
-                                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = if (isTall) 54.sp else 46.sp, color = inkColor)
-                                        Text("$fullDayText • $dateText", fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                }
-                                WidgetType.WEATHER -> {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("METEO // OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(40.dp))
+                            }
+                        }
+
+                        WidgetSize.S4X1 -> {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when (mode) {
+                                    WidgetType.WEATHER -> {
+                                        if (customWeatherBmp != null) {
+                                            Image(
+                                                bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                contentDescription = stringResource(R.string.cd_weather_icon),
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(28.dp),
+                                            )
+                                        } else {
+                                            Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(28.dp))
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = inkColor)
                                         Spacer(Modifier.width(12.dp))
-                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 38.sp, color = inkColor)
-                                        Spacer(Modifier.width(14.dp))
-                                        Column {
-                                            Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor)
-                                            Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("$wCond • OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(18.dp))
+                                    }
+                                    WidgetType.SYSTEM -> {
+                                        Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = inkColor)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 12, modifier = Modifier.fillMaxWidth())
+                                            Spacer(Modifier.height(4.dp))
+                                            Text("$ramLabel • $romLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(if (isWifi) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, contentDescription = null, tint = if (isWifi) okColor else mutedColor, modifier = Modifier.size(16.dp))
+                                            Text(wifiLabel, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = if (isWifi) okColor else lineColor)
                                         }
                                     }
-                                    Spacer(Modifier.height(2.dp))
-                                }
-                                WidgetType.SYSTEM -> {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("SYSTEM TELEMETRY // ${config.size.label}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                        Text("WIFI: ${if (isWifi) "ONLINE" else wifiLabel}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = inkColor)
+                                    else -> {
+                                        if (clockDigitsBitmap != null) {
+                                            Image(
+                                                bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                contentDescription = timeText,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.width(104.dp).height(34.dp),
+                                            )
+                                        } else {
+                                            Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                        }
                                         Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
-                                            BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 14, modifier = Modifier.fillMaxWidth())
-                                            Spacer(Modifier.height(6.dp))
-                                            Text("$ramLabel  •  $romLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                            Text(fullDayText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = lineColor, maxLines = 1)
+                                            Text(dateText, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor, maxLines = 1)
+                                        }
+                                        if (showHeader) {
+                                            Text("4×1", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
                                         }
                                     }
-                                    Spacer(Modifier.height(2.dp))
+                                }
+                            }
+                        }
+
+                        WidgetSize.S4X2, WidgetSize.S4X3 -> {
+                            val isTall = config.size == WidgetSize.S4X3
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = if (mode == WidgetType.CLOCK) Arrangement.Center else Arrangement.SpaceBetween,
+                                horizontalAlignment = if (mode == WidgetType.CLOCK) Alignment.CenterHorizontally else Alignment.Start,
+                            ) {
+                                when (mode) {
+                                    WidgetType.COMBO -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            if (showHeader) {
+                                                Text(
+                                                    if (isTall) "BLUEPRINT COMMAND // 4×3" else "BP-4×2 // LIVE TELEMETRY",
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 9.sp,
+                                                    color = lineColor,
+                                                )
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
+                                            }
+                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
+                                        }
+
+                                        if (isTall) {
+                                            Row(verticalAlignment = Alignment.Bottom) {
+                                                if (clockDigitsBitmap != null) {
+                                                    Image(
+                                                        bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                        contentDescription = timeText,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.width(176.dp).height(52.dp),
+                                                    )
+                                                } else {
+                                                    Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 44.sp, color = inkColor)
+                                                }
+                                                Spacer(Modifier.width(12.dp))
+                                                Column(Modifier.padding(bottom = 6.dp)) {
+                                                    Text(dayText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = lineColor)
+                                                    Text(shortDateText, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
+                                                }
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (customWeatherBmp != null) {
+                                                    Image(
+                                                        bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                        contentDescription = stringResource(R.string.cd_weather_icon),
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(30.dp),
+                                                    )
+                                                } else {
+                                                    Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(30.dp))
+                                                }
+                                                Spacer(Modifier.width(10.dp))
+                                                Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                                Spacer(Modifier.width(12.dp))
+                                                Column {
+                                                    Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                                    Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = mutedColor)
+                                                }
+                                            }
+                                            Column {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text("BATTERY $batLabel", fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = inkColor)
+                                                    Text("$wifiLabel • $ramLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
+                                                }
+                                                Spacer(Modifier.height(5.dp))
+                                                BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 16, modifier = Modifier.fillMaxWidth())
+                                            }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column {
+                                                    if (clockDigitsBitmap != null) {
+                                                        Image(
+                                                            bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                            contentDescription = timeText,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.width(148.dp).height(44.dp),
+                                                        )
+                                                    } else {
+                                                        Text(timeText, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 36.sp, color = inkColor)
+                                                    }
+                                                    Text("$dayText • $shortDateText", fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor)
+                                                }
+                                                Column(horizontalAlignment = Alignment.End) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        if (customWeatherBmp != null) {
+                                                            Image(
+                                                                bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                                contentDescription = stringResource(R.string.cd_weather_icon),
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(22.dp),
+                                                            )
+                                                        } else {
+                                                            Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(22.dp))
+                                                        }
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = inkColor)
+                                                    }
+                                                    Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = mutedColor)
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text("BAT $batLabel", fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, color = inkColor)
+                                                Spacer(Modifier.width(8.dp))
+                                                BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 12, modifier = Modifier.weight(1f))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("$wifiLabel • ${ramLabel.take(8)}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
+                                            }
+                                        }
+                                    }
+                                    WidgetType.CLOCK -> {
+                                        if (showHeader) {
+                                            Text(
+                                                "CHRONO // ${config.size.label}",
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontSize = 10.sp,
+                                                color = lineColor,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                            )
+                                        }
+                                        if (clockDigitsBitmap != null) {
+                                            Image(
+                                                bitmap = remember(clockDigitsBitmap) { clockDigitsBitmap.asImageBitmap() },
+                                                contentDescription = timeText,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxWidth().height(if (isTall) 68.dp else 56.dp),
+                                            )
+                                        } else {
+                                            Text(
+                                                timeText,
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = if (isTall) 54.sp else 46.sp,
+                                                color = inkColor,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            "$fullDayText • $dateText",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp,
+                                            color = mutedColor,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                    WidgetType.WEATHER -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            if (showHeader) {
+                                                Text("METEO // OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
+                                            }
+                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (customWeatherBmp != null) {
+                                                Image(
+                                                    bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                    contentDescription = stringResource(R.string.cd_weather_icon),
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
+                                            } else {
+                                                Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(40.dp))
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 38.sp, color = inkColor)
+                                            Spacer(Modifier.width(14.dp))
+                                            Column {
+                                                Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor)
+                                                Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                            }
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                    }
+                                    WidgetType.SYSTEM -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            if (showHeader) {
+                                                Text("SYSTEM TELEMETRY // ${config.size.label}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
+                                            }
+                                            Text("WIFI: ${if (isWifi) "ONLINE" else wifiLabel}", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = if (isWifi) okColor else lineColor)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(batLabel, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = inkColor)
+                                            Spacer(Modifier.width(14.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                BlueprintSegmentedBar(batPct, if (batCharging) okColor else inkColor, lineColor, segments = 14, modifier = Modifier.fillMaxWidth())
+                                                Spacer(Modifier.height(6.dp))
+                                                Text("$ramLabel  •  $romLabel", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                            }
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }

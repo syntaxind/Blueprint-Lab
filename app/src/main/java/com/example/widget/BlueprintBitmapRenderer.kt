@@ -42,18 +42,19 @@ object BlueprintBitmapRenderer {
             FrameStyle.MINIMAL_WIREFRAME -> 6f
             FrameStyle.ROUNDED_BOX -> (config.borderThicknessDp * scale) / 2f + 2f
         }
-        val frameGap = if (config.frameStyle == FrameStyle.MAML_CAD_BRACKET && config.size != WidgetSize.S1X1) 12f else 0f
+        val frameGap = if (customFrame == null && config.frameStyle == FrameStyle.MAML_CAD_BRACKET && config.size != WidgetSize.S1X1) 12f else 0f
         val innerRect = RectF(
             outerSafe + frameGap,
             outerSafe + frameGap,
             widthPx - outerSafe - frameGap,
             heightPx - outerSafe - frameGap,
         )
-        val bgRect = if (config.frameStyle == FrameStyle.ROUNDED_BOX) innerRect else innerRect
-        val radiusPx = when (config.frameStyle) {
-            FrameStyle.MAML_CAD_BRACKET -> config.cornerRadiusDp.coerceIn(0f, 2f) * scale
-            FrameStyle.MINIMAL_WIREFRAME -> 2f * scale
-            FrameStyle.ROUNDED_BOX -> (config.cornerRadiusDp * scale).coerceIn(4f, minOf(widthPx, heightPx) / 2.2f)
+        val bgRect = innerRect
+        val radiusPx = when {
+            customFrame != null -> 0f
+            config.frameStyle == FrameStyle.MAML_CAD_BRACKET -> config.cornerRadiusDp.coerceIn(0f, 2f) * scale
+            config.frameStyle == FrameStyle.MINIMAL_WIREFRAME -> 2f * scale
+            else -> (config.cornerRadiusDp * scale).coerceIn(4f, minOf(widthPx, heightPx) / 2.2f)
         }
 
         // Optional translucent background fill + optional grid inside the frame
@@ -76,12 +77,12 @@ object BlueprintBitmapRenderer {
             canvas.drawRect(bgRect, fillPaint)
         }
 
-        if (config.gridOpacity > 0.005f) {
+        if (customFrame == null && config.gridOpacity > 0.005f) {
             drawDraftingGrid(canvas, bgRect, theme.gridBaseColor, config.gridOpacity, scale)
         }
         canvas.restore()
 
-        // If user dropped a custom frame PNG in res/drawable-nodpi/, render it directly
+        // If user imported or bundled a custom frame PNG, render it cleanly with zero extra ticks/crosshairs
         if (customFrame != null) {
             val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val dst = Rect(outerSafe.toInt(), outerSafe.toInt(), (widthPx - outerSafe).toInt(), (heightPx - outerSafe).toInt())
@@ -265,11 +266,11 @@ object BlueprintBitmapRenderer {
             }
         }
 
-        // 5. Tiny '+' registration markers slightly offset from key intersections
-        if (config.showCornerTicks) {
-            val plusColor = withAlpha(inkColor, 210)
-            val offset = if (compact) 11f else 16f
-            val arm = if (compact) 3.5f else 4.5f
+        // 5. Tiny '+' registration markers tucked strictly inside corner margins (never over header text or digit safe rect)
+        if (config.showCornerTicks && !compact) {
+            val plusColor = withAlpha(inkColor, 200)
+            val offset = 11f
+            val arm = 4f
             drawPlus(canvas, l + offset, t + offset, arm, plusColor)
             drawPlus(canvas, r - offset, t + offset, arm, plusColor)
             drawPlus(canvas, l + offset, b - offset, arm, plusColor)
@@ -309,13 +310,13 @@ object BlueprintBitmapRenderer {
             }
         }
 
-        if (config.showCornerTicks) {
-            val pc = withAlpha(theme.inkColor, 210)
-            val m = 12f
-            drawPlus(canvas, inner.left + m, inner.top + m, 4.5f, pc)
-            drawPlus(canvas, inner.right - m, inner.top + m, 4.5f, pc)
-            drawPlus(canvas, inner.left + m, inner.bottom - m, 4.5f, pc)
-            drawPlus(canvas, inner.right - m, inner.bottom - m, 4.5f, pc)
+        if (config.showCornerTicks && config.size != WidgetSize.S1X1) {
+            val pc = withAlpha(theme.inkColor, 200)
+            val m = 11f
+            drawPlus(canvas, inner.left + m, inner.top + m, 4f, pc)
+            drawPlus(canvas, inner.right - m, inner.top + m, 4f, pc)
+            drawPlus(canvas, inner.left + m, inner.bottom - m, 4f, pc)
+            drawPlus(canvas, inner.right - m, inner.bottom - m, 4f, pc)
         }
     }
 
@@ -340,13 +341,13 @@ object BlueprintBitmapRenderer {
                 canvas.drawLine(inner.left + 14f, midY, inner.right - 14f, midY, dividerPaint)
             }
         }
-        if (config.showCornerTicks) {
-            val pc = withAlpha(theme.lineColor, 215)
-            val m = maxOf(14f, radiusPx * 0.52f)
-            drawPlus(canvas, inner.left + m, inner.top + m, 5f, pc)
-            drawPlus(canvas, inner.right - m, inner.top + m, 5f, pc)
-            drawPlus(canvas, inner.left + m, inner.bottom - m, 5f, pc)
-            drawPlus(canvas, inner.right - m, inner.bottom - m, 5f, pc)
+        if (config.showCornerTicks && config.size != WidgetSize.S1X1) {
+            val pc = withAlpha(theme.lineColor, 200)
+            val m = maxOf(11f, radiusPx * 0.5f)
+            drawPlus(canvas, inner.left + m, inner.top + m, 4.5f, pc)
+            drawPlus(canvas, inner.right - m, inner.top + m, 4.5f, pc)
+            drawPlus(canvas, inner.left + m, inner.bottom - m, 4.5f, pc)
+            drawPlus(canvas, inner.right - m, inner.bottom - m, 4.5f, pc)
         }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.lineColor

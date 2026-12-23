@@ -154,12 +154,41 @@ object BlueprintWidgetUpdater {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        // 4. Toggle visible mode group
+        // 4. Toggle visible mode group & apply consistent inner safe margins
+        val hasCustomFrame = BlueprintAssetPack.hasFrameFor(context, config.size)
+        val showHeader = config.showHeaderTag
+        val density = context.resources.displayMetrics.density
+        val (padXFrac, padYFrac) = BlueprintAssetPack.innerSafePaddingFractions(config.size)
+        val safePadX = (config.size.minWidthDp * padXFrac * density).roundToInt()
+        val safePadY = (config.size.minHeightDp * padYFrac * density).roundToInt()
+
+        // Optional MAML PNG clock digits override (`digit_0.png`..`digit_9.png`, `digit_colon.png`) for ALL sizes including 1x1
+        val clockDigitsBitmap = if (mode == WidgetType.CLOCK || mode == WidgetType.COMBO) {
+            BlueprintAssetPack.renderClockDigitsBitmap(context, config.size)
+        } else {
+            null
+        }
+
         views.setViewVisibility(R.id.group_clock, if (mode == WidgetType.CLOCK) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.group_weather, if (mode == WidgetType.WEATHER) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.group_system, if (mode == WidgetType.SYSTEM) View.VISIBLE else View.GONE)
         if (config.size.supportsCombo) {
             views.setViewVisibility(R.id.group_combo, if (mode == WidgetType.COMBO) View.VISIBLE else View.GONE)
+        }
+
+        // Apply inner safe rect padding cleanly so content never touches frame borders or corners
+        if (hasCustomFrame || config.frameStyle == com.example.data.FrameStyle.MAML_CAD_BRACKET) {
+            if (config.size == WidgetSize.S1X1 && clockDigitsBitmap != null) {
+                // Stacked 1x1 digit bitmap already encodes exact 16% safe padding on all 4 sides
+                views.setViewPadding(R.id.group_clock, 0, 0, 0, 0)
+            } else {
+                views.setViewPadding(R.id.group_clock, safePadX, safePadY, safePadX, safePadY)
+            }
+            views.setViewPadding(R.id.group_weather, safePadX, safePadY, safePadX, safePadY)
+            views.setViewPadding(R.id.group_system, safePadX, safePadY, safePadX, safePadY)
+            if (config.size.supportsCombo) {
+                views.setViewPadding(R.id.group_combo, safePadX, safePadY, safePadX, safePadY)
+            }
         }
 
         // 5. Segmented battery bar bitmap
@@ -175,21 +204,31 @@ object BlueprintWidgetUpdater {
         val storageLabel = "ROM ${freeStorageGb.roundToInt()}/${totalStorageGb.roundToInt()}G FREE"
         val wifiText = if (isWifiConnected) "WIFI: ON" else "NET: $networkLabel"
 
-        // Optional MAML PNG clock digits override (`digit_0.png`..`digit_9.png`, `digit_colon.png`)
-        val clockDigitsBitmap = if (config.size != WidgetSize.S1X1 && (mode == WidgetType.CLOCK || mode == WidgetType.COMBO)) {
-            BlueprintAssetPack.renderClockDigitsBitmap(context)
-        } else {
-            null
-        }
+        // Mathematically centered uppercase date string (e.g. `RABU • 23 DES 2026`)
+        val formattedDateUpper = java.text.SimpleDateFormat("EEEE • dd MMM yyyy", java.util.Locale.getDefault())
+            .format(java.util.Date())
+            .uppercase(java.util.Locale.getDefault())
 
         // 6. Populate Clock views
+        val headerVis = if (showHeader) View.VISIBLE else View.GONE
         when (config.size) {
             WidgetSize.S1X1 -> {
                 views.setTextColor(R.id.clock_hour, theme.inkColor)
                 views.setTextColor(R.id.clock_min, theme.lineColor)
+                if (clockDigitsBitmap != null) {
+                    views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
+                    views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_hour, View.GONE)
+                    views.setViewVisibility(R.id.clock_min, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.clock_png_image, View.GONE)
+                    views.setViewVisibility(R.id.clock_hour, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_min, View.VISIBLE)
+                }
             }
             WidgetSize.S2X2 -> {
                 views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setViewVisibility(R.id.clock_header, headerVis)
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
@@ -201,12 +240,24 @@ object BlueprintWidgetUpdater {
                     views.setViewVisibility(R.id.clock_png_image, View.GONE)
                     views.setViewVisibility(R.id.clock_time, View.VISIBLE)
                 }
+                val dateBmp = BlueprintAssetPack.renderCenteredDateBitmap(
+                    dateText = formattedDateUpper,
+                    textColor = theme.mutedColor,
+                    widthPx = 420,
+                    heightPx = 36,
+                    textSizePx = 22f,
+                )
+                views.setImageViewBitmap(R.id.clock_date_image, dateBmp)
+                views.setViewVisibility(R.id.clock_date_image, View.VISIBLE)
+                views.setViewVisibility(R.id.clock_day, View.GONE)
+                views.setViewVisibility(R.id.clock_date, View.GONE)
             }
             WidgetSize.S4X1 -> {
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
                 views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setViewVisibility(R.id.clock_header, headerVis)
                 if (clockDigitsBitmap != null) {
                     views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
                     views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
@@ -218,6 +269,7 @@ object BlueprintWidgetUpdater {
             }
             WidgetSize.S4X2 -> {
                 views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setViewVisibility(R.id.clock_header, headerVis)
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
                 if (clockDigitsBitmap != null) {
@@ -228,9 +280,20 @@ object BlueprintWidgetUpdater {
                     views.setViewVisibility(R.id.clock_png_image, View.GONE)
                     views.setViewVisibility(R.id.clock_time, View.VISIBLE)
                 }
+                val dateBmp = BlueprintAssetPack.renderCenteredDateBitmap(
+                    dateText = formattedDateUpper,
+                    textColor = theme.mutedColor,
+                    widthPx = 560,
+                    heightPx = 40,
+                    textSizePx = 22f,
+                )
+                views.setImageViewBitmap(R.id.clock_date_image, dateBmp)
+                views.setViewVisibility(R.id.clock_date_image, View.VISIBLE)
+                views.setViewVisibility(R.id.clock_date, View.GONE)
             }
             WidgetSize.S4X3 -> {
                 views.setTextColor(R.id.clock_header, theme.lineColor)
+                views.setViewVisibility(R.id.clock_header, headerVis)
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
@@ -242,6 +305,17 @@ object BlueprintWidgetUpdater {
                     views.setViewVisibility(R.id.clock_png_image, View.GONE)
                     views.setViewVisibility(R.id.clock_time, View.VISIBLE)
                 }
+                val dateBmp = BlueprintAssetPack.renderCenteredDateBitmap(
+                    dateText = formattedDateUpper,
+                    textColor = theme.mutedColor,
+                    widthPx = 560,
+                    heightPx = 44,
+                    textSizePx = 24f,
+                )
+                views.setImageViewBitmap(R.id.clock_date_image, dateBmp)
+                views.setViewVisibility(R.id.clock_date_image, View.VISIBLE)
+                views.setViewVisibility(R.id.clock_day, View.GONE)
+                views.setViewVisibility(R.id.clock_date, View.GONE)
             }
         }
 
@@ -267,6 +341,7 @@ object BlueprintWidgetUpdater {
         }
         if (config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
             views.setTextColor(R.id.weather_tag, theme.lineColor)
+            views.setViewVisibility(R.id.weather_tag, headerVis)
         }
         if (config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
             views.setTextViewText(R.id.weather_meta, "HUM ${weatherHumidity}% • WIND ${weatherWindKmh.roundToInt()} km/h")
@@ -279,6 +354,7 @@ object BlueprintWidgetUpdater {
         views.setImageViewBitmap(R.id.system_bar_image, barBitmap)
         if (config.size == WidgetSize.S1X1 || config.size == WidgetSize.S2X2 || config.size == WidgetSize.S4X2 || config.size == WidgetSize.S4X3) {
             views.setTextColor(R.id.system_tag, theme.lineColor)
+            views.setViewVisibility(R.id.system_tag, headerVis)
         }
         if (config.size != WidgetSize.S1X1) {
             views.setTextViewText(R.id.system_ram, if (config.size == WidgetSize.S4X1) "$ramLabel • $storageLabel" else ramLabel)
@@ -297,6 +373,7 @@ object BlueprintWidgetUpdater {
         // 9. Populate Combo views (4x2 and 4x3)
         if (config.size.supportsCombo) {
             views.setTextColor(R.id.combo_header, theme.lineColor)
+            views.setViewVisibility(R.id.combo_header, headerVis)
             views.setInt(R.id.combo_btn_refresh, "setColorFilter", theme.lineColor)
             views.setOnClickPendingIntent(R.id.combo_btn_refresh, refreshPending)
             views.setTextColor(R.id.combo_clock_time, theme.inkColor)

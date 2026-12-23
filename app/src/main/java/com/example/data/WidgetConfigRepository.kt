@@ -62,6 +62,10 @@ class WidgetConfigRepository(private val context: Context) {
                 borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.2f),
                 gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0f),
                 showCornerTicks = syncPrefs.getBoolean("${keyPrefix}ticks", true),
+                showHeaderTag = syncPrefs.getBoolean(
+                    "${keyPrefix}header_tag",
+                    !com.example.widget.BlueprintAssetPack.hasFrameFor(context, size),
+                ),
                 cityName = syncPrefs.getString("${keyPrefix}city", "San Francisco") ?: "San Francisco",
                 latitude = java.lang.Double.longBitsToDouble(
                     syncPrefs.getLong("${keyPrefix}lat", java.lang.Double.doubleToRawLongBits(37.7749))
@@ -90,6 +94,10 @@ class WidgetConfigRepository(private val context: Context) {
             borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.2f),
             gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0f),
             showCornerTicks = syncPrefs.getBoolean("${keyPrefix}ticks", true),
+            showHeaderTag = syncPrefs.getBoolean(
+                "${keyPrefix}header_tag",
+                !com.example.widget.BlueprintAssetPack.hasFrameFor(context, size),
+            ),
             cityName = syncPrefs.getString("${keyPrefix}city", "San Francisco") ?: "San Francisco",
             latitude = java.lang.Double.longBitsToDouble(
                 syncPrefs.getLong("${keyPrefix}lat", java.lang.Double.doubleToRawLongBits(37.7749))
@@ -136,7 +144,7 @@ class WidgetConfigRepository(private val context: Context) {
     suspend fun deleteWidgetConfig(appWidgetId: Int) {
         val prefix = "w_${appWidgetId}_"
         syncPrefs.edit().apply {
-            listOf("size", "type", "theme", "frame", "bg_alpha", "radius", "border", "grid", "ticks", "city", "lat", "lon")
+            listOf("size", "type", "theme", "frame", "bg_alpha", "radius", "border", "grid", "ticks", "header_tag", "city", "lat", "lon")
                 .forEach { remove("$prefix$it") }
             apply()
         }
@@ -150,6 +158,7 @@ class WidgetConfigRepository(private val context: Context) {
             prefs.remove(floatPreferencesKey("${prefix}border"))
             prefs.remove(floatPreferencesKey("${prefix}grid"))
             prefs.remove(booleanPreferencesKey("${prefix}ticks"))
+            prefs.remove(booleanPreferencesKey("${prefix}header_tag"))
             prefs.remove(stringPreferencesKey("${prefix}city"))
             prefs.remove(doublePreferencesKey("${prefix}lat"))
             prefs.remove(doublePreferencesKey("${prefix}lon"))
@@ -170,6 +179,7 @@ class WidgetConfigRepository(private val context: Context) {
         editor.putFloat("${prefix}border", config.borderThicknessDp)
         editor.putFloat("${prefix}grid", config.gridOpacity)
         editor.putBoolean("${prefix}ticks", config.showCornerTicks)
+        editor.putBoolean("${prefix}header_tag", config.showHeaderTag)
         editor.putString("${prefix}city", config.cityName)
         editor.putLong("${prefix}lat", java.lang.Double.doubleToRawLongBits(config.latitude))
         editor.putLong("${prefix}lon", java.lang.Double.doubleToRawLongBits(config.longitude))
@@ -189,6 +199,7 @@ class WidgetConfigRepository(private val context: Context) {
         prefs[floatPreferencesKey("${prefix}border")] = config.borderThicknessDp
         prefs[floatPreferencesKey("${prefix}grid")] = config.gridOpacity
         prefs[booleanPreferencesKey("${prefix}ticks")] = config.showCornerTicks
+        prefs[booleanPreferencesKey("${prefix}header_tag")] = config.showHeaderTag
         prefs[stringPreferencesKey("${prefix}city")] = config.cityName
         prefs[doublePreferencesKey("${prefix}lat")] = config.latitude
         prefs[doublePreferencesKey("${prefix}lon")] = config.longitude

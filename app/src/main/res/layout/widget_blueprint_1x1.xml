@@ -19,8 +19,16 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="6dp"
+        android:padding="10dp"
         android:visibility="visible">
+
+        <ImageView
+            android:id="@+id/clock_png_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
 
         <TextClock
             android:id="@+id/clock_hour"

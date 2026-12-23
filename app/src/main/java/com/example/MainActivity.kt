@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
                                                 onBorderThicknessChange = viewModel::setBorderThickness,
                                                 onGridOpacityChange = viewModel::setGridOpacity,
                                                 onShowCornerTicksChange = viewModel::setShowCornerTicks,
+                                                onShowHeaderTagChange = viewModel::setShowHeaderTag,
                                                 onOpenCityDialog = viewModel::openCityDialog,
                                                 onRefreshWeather = { viewModel.refreshWeather() },
                                                 onSaveConfig = {

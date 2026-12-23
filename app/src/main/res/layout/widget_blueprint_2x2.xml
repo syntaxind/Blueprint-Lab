@@ -17,16 +17,17 @@
         android:id="@+id/group_clock"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:orientation="vertical"
         android:padding="18dp"
         android:visibility="visible">
 
         <TextView
             android:id="@+id/clock_header"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
+            android:gravity="center_horizontal"
             android:text="CLK // 2×2"
             android:textColor="@color/bp_navy_line"
             android:textSize="9sp" />
@@ -34,33 +35,44 @@
         <ImageView
             android:id="@+id/clock_png_image"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="40dp"
             android:layout_marginTop="2dp"
             android:contentDescription="@null"
-            android:scaleType="fitStart"
+            android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <TextClock
             android:id="@+id/clock_time"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="monospace"
             android:format12Hour="hh:mm"
             android:format24Hour="HH:mm"
+            android:gravity="center_horizontal"
             android:includeFontPadding="false"
             android:textColor="@color/bp_navy_ink"
             android:textSize="32sp"
             android:textStyle="bold" />
 
+        <ImageView
+            android:id="@+id/clock_date_image"
+            android:layout_width="match_parent"
+            android:layout_height="18dp"
+            android:layout_marginTop="4dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextClock
             android:id="@+id/clock_day"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="monospace"
             android:format12Hour="EEE"
             android:format24Hour="EEE"
+            android:gravity="center_horizontal"
             android:textAllCaps="true"
             android:textColor="@color/bp_navy_line"
             android:textSize="11sp"
@@ -68,11 +80,12 @@
 
         <TextClock
             android:id="@+id/clock_date"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
             android:format12Hour="dd MMM yyyy"
             android:format24Hour="dd MMM yyyy"
+            android:gravity="center_horizontal"
             android:textAllCaps="true"
             android:textColor="@color/bp_navy_muted"
             android:textSize="10sp" />

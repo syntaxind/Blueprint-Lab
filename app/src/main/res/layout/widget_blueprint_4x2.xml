@@ -208,40 +208,53 @@
 
         <TextView
             android:id="@+id/clock_header"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
+            android:gravity="center_horizontal"
             android:text="CHRONO // 4×2"
             android:textColor="@color/bp_navy_line"
             android:textSize="10sp" />
 
         <ImageView
             android:id="@+id/clock_png_image"
-            android:layout_width="196dp"
-            android:layout_height="62dp"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
             android:contentDescription="@null"
             android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <TextClock
             android:id="@+id/clock_time"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
             android:format12Hour="hh:mm"
             android:format24Hour="HH:mm"
+            android:gravity="center_horizontal"
             android:includeFontPadding="false"
             android:textColor="@color/bp_navy_ink"
             android:textSize="54sp"
             android:textStyle="bold" />
 
+        <ImageView
+            android:id="@+id/clock_date_image"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:layout_marginTop="4dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextClock
             android:id="@+id/clock_date"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:fontFamily="monospace"
             android:format12Hour="EEEE • dd MMM yyyy"
             android:format24Hour="EEEE • dd MMM yyyy"
+            android:gravity="center_horizontal"
             android:textAllCaps="true"
             android:textColor="@color/bp_navy_muted"
             android:textSize="11sp" />

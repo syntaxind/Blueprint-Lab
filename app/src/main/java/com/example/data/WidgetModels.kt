@@ -193,6 +193,7 @@ data class WidgetConfig(
     val borderThicknessDp: Float = 1.2f,
     val gridOpacity: Float = 0f,
     val showCornerTicks: Boolean = true,
+    val showHeaderTag: Boolean = true,
     val cityName: String = "San Francisco",
     val latitude: Double = 37.7749,
     val longitude: Double = -122.4194,

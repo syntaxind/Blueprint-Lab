@@ -150,6 +150,7 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
                 borderThicknessDp = current.borderThicknessDp,
                 gridOpacity = current.gridOpacity,
                 showCornerTicks = current.showCornerTicks,
+                showHeaderTag = if (BlueprintAssetPack.hasFrameFor(appContext, size)) false else tpl.showHeaderTag,
                 cityName = current.cityName,
                 latitude = current.latitude,
                 longitude = current.longitude,
@@ -214,6 +215,12 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
     fun setShowCornerTicks(show: Boolean) {
         _uiState.update { state ->
             state.copy(config = state.config.copy(showCornerTicks = show))
+        }
+    }
+
+    fun setShowHeaderTag(show: Boolean) {
+        _uiState.update { state ->
+            state.copy(config = state.config.copy(showHeaderTag = show))
         }
     }
 
@@ -374,8 +381,18 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
     fun importAssetUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
+            val beforeFrames = BlueprintAssetPack.inspect(appContext).framePngCount
             val (imported, unmatched) = BlueprintAssetPack.importMultiple(appContext, uris)
             val status = BlueprintAssetPack.inspect(appContext)
+            val currentCfg = _uiState.value.config
+            val hasFrameNow = BlueprintAssetPack.hasFrameFor(appContext, currentCfg.size)
+            val updatedCfg = if (hasFrameNow && (status.framePngCount > beforeFrames || currentCfg.showHeaderTag)) {
+                currentCfg.copy(showHeaderTag = false).also { cfg ->
+                    if (cfg.appWidgetId > 0) configRepo.saveWidgetConfig(cfg) else configRepo.saveTemplateConfig(cfg)
+                }
+            } else {
+                currentCfg
+            }
             BlueprintWidgetUpdater.updateAllWidgets(appContext)
             val msg = when {
                 imported > 0 && unmatched.isEmpty() -> "Imported $imported PNG asset(s) to widgets!"
@@ -384,6 +401,7 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
             }
             _uiState.update {
                 it.copy(
+                    config = updatedCfg,
                     assetPackStatus = status,
                     assetVersion = it.assetVersion + 1,
                     statusMessage = msg,
@@ -396,9 +414,18 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val ok = BlueprintAssetPack.importSingle(appContext, slotKey, uri)
             val status = BlueprintAssetPack.inspect(appContext)
+            val currentCfg = _uiState.value.config
+            val updatedCfg = if (ok && slotKey.startsWith("frame_") && BlueprintAssetPack.hasFrameFor(appContext, currentCfg.size)) {
+                currentCfg.copy(showHeaderTag = false).also { cfg ->
+                    if (cfg.appWidgetId > 0) configRepo.saveWidgetConfig(cfg) else configRepo.saveTemplateConfig(cfg)
+                }
+            } else {
+                currentCfg
+            }
             if (ok) BlueprintWidgetUpdater.updateAllWidgets(appContext)
             _uiState.update {
                 it.copy(
+                    config = updatedCfg,
                     assetPackStatus = status,
                     assetVersion = it.assetVersion + 1,
                     statusMessage = if (ok) "Assigned image to $slotKey" else "Failed to decode image",

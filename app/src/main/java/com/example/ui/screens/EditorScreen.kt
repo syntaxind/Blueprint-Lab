@@ -75,6 +75,7 @@ fun EditorScreen(
     onBorderThicknessChange: (Float) -> Unit,
     onGridOpacityChange: (Float) -> Unit,
     onShowCornerTicksChange: (Boolean) -> Unit,
+    onShowHeaderTagChange: (Boolean) -> Unit,
     onOpenCityDialog: () -> Unit,
     onRefreshWeather: () -> Unit,
     onSaveConfig: () -> Unit,
@@ -128,6 +129,7 @@ fun EditorScreen(
                         onBorderThicknessChange = onBorderThicknessChange,
                         onGridOpacityChange = onGridOpacityChange,
                         onShowCornerTicksChange = onShowCornerTicksChange,
+                        onShowHeaderTagChange = onShowHeaderTagChange,
                         onOpenCityDialog = onOpenCityDialog,
                         onImportAssets = onImportAssets,
                         onImportSingleAsset = onImportSingleAsset,
@@ -156,6 +158,7 @@ fun EditorScreen(
                     onBorderThicknessChange = onBorderThicknessChange,
                     onGridOpacityChange = onGridOpacityChange,
                     onShowCornerTicksChange = onShowCornerTicksChange,
+                    onShowHeaderTagChange = onShowHeaderTagChange,
                     onOpenCityDialog = onOpenCityDialog,
                     onImportAssets = onImportAssets,
                     onImportSingleAsset = onImportSingleAsset,
@@ -245,6 +248,7 @@ private fun ControlsColumn(
     onBorderThicknessChange: (Float) -> Unit,
     onGridOpacityChange: (Float) -> Unit,
     onShowCornerTicksChange: (Boolean) -> Unit,
+    onShowHeaderTagChange: (Boolean) -> Unit,
     onOpenCityDialog: () -> Unit,
     onImportAssets: (List<Uri>) -> Unit,
     onImportSingleAsset: (String, Uri) -> Unit,
@@ -493,6 +497,30 @@ private fun ControlsColumn(
                 checked = cfg.showCornerTicks,
                 onCheckedChange = onShowCornerTicksChange,
                 modifier = Modifier.testTag("switch_corner_ticks"),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = BpNavyDeep,
+                    checkedTrackColor = BpLineCyan,
+                    uncheckedThumbColor = BpMutedBlue,
+                    uncheckedTrackColor = BpNavyBg,
+                    uncheckedBorderColor = BpLineSoft,
+                ),
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("Show Header Tag (CHRONO)", style = MaterialTheme.typography.bodyMedium, color = BpInkIce)
+                Text("Auto-OFF when a custom frame_*.png is active", style = MaterialTheme.typography.labelSmall)
+            }
+            Switch(
+                checked = cfg.showHeaderTag,
+                onCheckedChange = onShowHeaderTagChange,
+                modifier = Modifier.testTag("switch_header_tag"),
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = BpNavyDeep,
                     checkedTrackColor = BpLineCyan,

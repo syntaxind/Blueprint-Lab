@@ -228,15 +228,37 @@ object BlueprintAssetPack {
         return null
     }
 
+    private fun frameCandidatesFor(size: WidgetSize): List<String> = when (size) {
+        WidgetSize.S1X1 -> listOf("frame_1x1")
+        WidgetSize.S2X2 -> listOf("frame_2x2")
+        WidgetSize.S4X1 -> listOf("frame_4x1", "frame_1x4")
+        WidgetSize.S4X2 -> listOf("frame_4x2", "frame_2x4")
+        WidgetSize.S4X3 -> listOf("frame_4x3", "frame_3x4")
+    }
+
+    /**
+     * Fast check (no bitmap decode) whether an imported or bundled custom `frame_*.png` exists.
+     */
+    fun hasFrameFor(context: Context, size: WidgetSize): Boolean =
+        frameCandidatesFor(size).any { hasImported(context, it) || findDrawableId(context, it) != 0 }
+
+    /**
+     * Consistent inner safe fractions for keeping digits, date, and weather centered away from frame borders:
+     * - 1×1: 16% padding on all 4 sides
+     * - 2×2 / 4×1 / 4×2 / 4×3: 12% left/right, 16% top/bottom padding
+     */
+    fun innerSafePaddingFractions(size: WidgetSize): Pair<Float, Float> =
+        if (size == WidgetSize.S1X1) 0.16f to 0.16f else 0.12f to 0.16f
+
+    fun innerSafeRect(widthPx: Int, heightPx: Int, size: WidgetSize): android.graphics.RectF {
+        val (padXFrac, padYFrac) = innerSafePaddingFractions(size)
+        val padX = widthPx * padXFrac
+        val padY = heightPx * padYFrac
+        return android.graphics.RectF(padX, padY, widthPx - padX, heightPx - padY)
+    }
+
     fun loadFrameBitmap(context: Context, size: WidgetSize): Bitmap? {
-        val candidates = when (size) {
-            WidgetSize.S1X1 -> listOf("frame_1x1")
-            WidgetSize.S2X2 -> listOf("frame_2x2")
-            WidgetSize.S4X1 -> listOf("frame_4x1", "frame_1x4")
-            WidgetSize.S4X2 -> listOf("frame_4x2", "frame_2x4")
-            WidgetSize.S4X3 -> listOf("frame_4x3", "frame_3x4")
-        }
-        for (name in candidates) {
+        for (name in frameCandidatesFor(size)) {
             decodeKey(context, name)?.let { return it }
         }
         return null
@@ -260,13 +282,88 @@ object BlueprintAssetPack {
     }
 
     /**
-     * Composites a crisp transparent `HH:mm` bitmap from imported or bundled digit PNGs.
+     * Unified imported-PNG digit renderer used by ALL sizes (`1×1`, `2×2`, `4×1`, `4×2`, `4×3`):
+     * - For `1×1`: renders stacked `HH` (top row) and `MM` (bottom row) scaled cleanly inside
+     *   the 16% padded inner safe rect so digits never touch frame corners.
+     * - For `2×2` / `4×1` / `4×2` / `4×3`: renders horizontal `HH:mm` centered horizontally.
      * Returns null if any required digit PNG is missing so caller cleanly falls back to live `TextClock`.
      */
     fun renderClockDigitsBitmap(
         context: Context,
+        size: WidgetSize = WidgetSize.S4X2,
         timeText: String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()),
         targetHeightPx: Int = 96,
+    ): Bitmap? {
+        return if (size == WidgetSize.S1X1) {
+            renderStackedClockDigitsBitmap(context, timeText)
+        } else {
+            renderHorizontalClockDigitsBitmap(context, timeText, targetHeightPx)
+        }
+    }
+
+    private fun renderStackedClockDigitsBitmap(
+        context: Context,
+        timeText: String,
+        canvasSizePx: Int = 224,
+    ): Bitmap? {
+        val clean = timeText.replace(":", "")
+        if (clean.length < 4) return null
+        val hourBitmaps = clean.substring(0, 2).map { ch ->
+            if (ch !in '0'..'9') return null
+            decodeKey(context, "digit_$ch") ?: return null
+        }
+        val minBitmaps = clean.substring(2, 4).map { ch ->
+            if (ch !in '0'..'9') return null
+            decodeKey(context, "digit_$ch") ?: return null
+        }
+
+        val out = Bitmap.createBitmap(canvasSizePx, canvasSizePx, Bitmap.Config.ARGB_8888)
+        out.eraseColor(Color.TRANSPARENT)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        // Exact 16% padding on all 4 sides so digits stay safely inside the 1x1 frame corners
+        val safe = innerSafeRect(canvasSizePx, canvasSizePx, WidgetSize.S1X1)
+        val rowGap = safe.height() * 0.08f
+        val maxRowH = (safe.height() - rowGap) / 2f
+        val colGapRatio = 0.10f
+
+        fun drawDigitRow(bitmaps: List<Bitmap>, rowCenterY: Float) {
+            // Compute total aspect width if height == maxRowH, then scale uniformly to fit safe.width()
+            val naturalWidthsAtMaxH = bitmaps.map { bmp ->
+                val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                maxRowH * aspect
+            }
+            val naturalGap = maxRowH * colGapRatio
+            val naturalRowW = naturalWidthsAtMaxH.sum() + naturalGap * (bitmaps.size - 1)
+            val fitScale = minOf(1f, safe.width() / naturalRowW.coerceAtLeast(1f))
+
+            val drawH = maxRowH * fitScale
+            val drawGap = naturalGap * fitScale
+            val drawWidths = naturalWidthsAtMaxH.map { it * fitScale }
+            val totalRowW = drawWidths.sum() + drawGap * (bitmaps.size - 1)
+
+            var x = canvasSizePx / 2f - totalRowW / 2f
+            val top = rowCenterY - drawH / 2f
+            bitmaps.forEachIndexed { idx, bmp ->
+                val w = drawWidths[idx]
+                val dst = android.graphics.RectF(x, top, x + w, top + drawH)
+                canvas.drawBitmap(bmp, null, dst, paint)
+                x += w + drawGap
+            }
+        }
+
+        val topRowCenterY = safe.top + maxRowH / 2f
+        val bottomRowCenterY = safe.bottom - maxRowH / 2f
+        drawDigitRow(hourBitmaps, topRowCenterY)
+        drawDigitRow(minBitmaps, bottomRowCenterY)
+        return out
+    }
+
+    private fun renderHorizontalClockDigitsBitmap(
+        context: Context,
+        timeText: String,
+        targetHeightPx: Int,
     ): Bitmap? {
         val digitBitmaps = mutableListOf<Bitmap>()
         for (ch in timeText) {
@@ -294,6 +391,42 @@ object BlueprintAssetPack {
             canvas.drawBitmap(bmp, null, dst, paint)
             x += w + gap
         }
+        return out
+    }
+
+    /**
+     * Renders a mathematically centered date line (e.g. `RABU • 23 DES 2026`) using
+     * `Paint.Align.CENTER` at exact `canvas.width / 2f` so it never drifts off-center.
+     */
+    fun renderCenteredDateBitmap(
+        dateText: String,
+        textColor: Int,
+        widthPx: Int = 520,
+        heightPx: Int = 44,
+        textSizePx: Float = 24f,
+    ): Bitmap {
+        val out = Bitmap.createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        out.eraseColor(Color.TRANSPARENT)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.MONOSPACE
+            this.textSize = textSizePx
+            isSubpixelText = true
+            letterSpacing = 0.08f
+        }
+
+        // Auto-shrink slightly if a localized day name is unusually long
+        val maxTextW = widthPx * 0.94f
+        val measured = paint.measureText(dateText)
+        if (measured > maxTextW && measured > 0f) {
+            paint.textSize = textSizePx * (maxTextW / measured)
+        }
+
+        val fm = paint.fontMetrics
+        val centerY = heightPx / 2f - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(dateText, widthPx / 2f, centerY, paint)
         return out
     }
 
