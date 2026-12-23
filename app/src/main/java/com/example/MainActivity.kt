@@ -216,6 +216,8 @@ class MainActivity : ComponentActivity() {
                                                 onSelectSize = viewModel::selectSize,
                                                 onSelectType = viewModel::selectType,
                                                 onSelectTheme = viewModel::selectTheme,
+                                                onSelectFrameStyle = viewModel::selectFrameStyle,
+                                                onBackgroundOpacityChange = viewModel::setBackgroundOpacity,
                                                 onCornerRadiusChange = viewModel::setCornerRadius,
                                                 onBorderThicknessChange = viewModel::setBorderThickness,
                                                 onGridOpacityChange = viewModel::setGridOpacity,

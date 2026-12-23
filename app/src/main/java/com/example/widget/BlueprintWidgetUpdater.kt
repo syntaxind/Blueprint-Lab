@@ -73,7 +73,27 @@ object BlueprintWidgetUpdater {
         appWidgetIds.forEach { appWidgetId ->
             val config = configRepo.getConfigSync(appWidgetId, size)
             val weather = weatherRepo.getCachedWeather(config.cityName)
-            val views = buildRemoteViews(context, appWidgetId, config, weather.cityName, weather.tempDisplay, weather.conditionLabel, weather.humidityPercent, weather.windSpeedKmh, weather.iconRes, sys.batteryPercent, sys.isCharging, sys.usedRamGb, sys.totalRamGb, sys.freeStorageGb, sys.totalStorageGb, sys.isWifiConnected, sys.networkLabel)
+            val views = buildRemoteViews(
+                context = context,
+                appWidgetId = appWidgetId,
+                config = config,
+                weatherCity = weather.cityName,
+                weatherTemp = weather.tempDisplay,
+                weatherCondition = weather.conditionLabel,
+                weatherHumidity = weather.humidityPercent,
+                weatherWindKmh = weather.windSpeedKmh,
+                weatherCode = weather.weatherCode,
+                weatherIsDay = weather.isDay,
+                weatherIconRes = weather.iconRes,
+                batteryPercent = sys.batteryPercent,
+                isCharging = sys.isCharging,
+                usedRamGb = sys.usedRamGb,
+                totalRamGb = sys.totalRamGb,
+                freeStorageGb = sys.freeStorageGb,
+                totalStorageGb = sys.totalStorageGb,
+                isWifiConnected = sys.isWifiConnected,
+                networkLabel = sys.networkLabel,
+            )
             manager.updateAppWidget(appWidgetId, views)
         }
     }
@@ -87,6 +107,8 @@ object BlueprintWidgetUpdater {
         weatherCondition: String,
         weatherHumidity: Int,
         weatherWindKmh: Double,
+        weatherCode: Int,
+        weatherIsDay: Boolean,
         weatherIconRes: Int,
         batteryPercent: Int,
         isCharging: Boolean,
@@ -101,8 +123,8 @@ object BlueprintWidgetUpdater {
         val theme = config.theme
         val mode = config.effectiveType()
 
-        // 1. Render customized CAD wireframe background bitmap
-        val bgBitmap = BlueprintBitmapRenderer.renderBackground(config)
+        // 1. Render transparent-capable MAML CAD / wireframe / custom PNG background
+        val bgBitmap = BlueprintBitmapRenderer.renderBackground(context, config)
         views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
         // 2. Wire click-to-configure PendingIntent on root
@@ -153,6 +175,13 @@ object BlueprintWidgetUpdater {
         val storageLabel = "ROM ${freeStorageGb.roundToInt()}/${totalStorageGb.roundToInt()}G FREE"
         val wifiText = if (isWifiConnected) "WIFI: ON" else "NET: $networkLabel"
 
+        // Optional MAML PNG clock digits override (`digit_0.png`..`digit_9.png`, `digit_colon.png`)
+        val clockDigitsBitmap = if (config.size != WidgetSize.S1X1 && (mode == WidgetType.CLOCK || mode == WidgetType.COMBO)) {
+            BlueprintAssetPack.renderClockDigitsBitmap(context)
+        } else {
+            null
+        }
+
         // 6. Populate Clock views
         when (config.size) {
             WidgetSize.S1X1 -> {
@@ -164,29 +193,71 @@ object BlueprintWidgetUpdater {
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
+                if (clockDigitsBitmap != null) {
+                    views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
+                    views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_time, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.clock_png_image, View.GONE)
+                    views.setViewVisibility(R.id.clock_time, View.VISIBLE)
+                }
             }
             WidgetSize.S4X1 -> {
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
                 views.setTextColor(R.id.clock_header, theme.lineColor)
+                if (clockDigitsBitmap != null) {
+                    views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
+                    views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_time, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.clock_png_image, View.GONE)
+                    views.setViewVisibility(R.id.clock_time, View.VISIBLE)
+                }
             }
             WidgetSize.S4X2 -> {
                 views.setTextColor(R.id.clock_header, theme.lineColor)
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
+                if (clockDigitsBitmap != null) {
+                    views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
+                    views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_time, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.clock_png_image, View.GONE)
+                    views.setViewVisibility(R.id.clock_time, View.VISIBLE)
+                }
             }
             WidgetSize.S4X3 -> {
                 views.setTextColor(R.id.clock_header, theme.lineColor)
                 views.setTextColor(R.id.clock_time, theme.inkColor)
                 views.setTextColor(R.id.clock_day, theme.lineColor)
                 views.setTextColor(R.id.clock_date, theme.mutedColor)
+                if (clockDigitsBitmap != null) {
+                    views.setImageViewBitmap(R.id.clock_png_image, clockDigitsBitmap)
+                    views.setViewVisibility(R.id.clock_png_image, View.VISIBLE)
+                    views.setViewVisibility(R.id.clock_time, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.clock_png_image, View.GONE)
+                    views.setViewVisibility(R.id.clock_time, View.VISIBLE)
+                }
             }
         }
 
-        // 7. Populate Weather views
-        views.setImageViewResource(R.id.weather_icon, weatherIconRes)
-        views.setInt(R.id.weather_icon, "setColorFilter", theme.lineColor)
+        // 7. Populate Weather views (custom PNG from res/drawable-nodpi/ or wireframe vector fallback)
+        val (resolvedWeatherIcon, isCustomWeatherPng) = BlueprintAssetPack.resolveWeatherIcon(
+            context = context,
+            weatherCode = weatherCode,
+            isDay = weatherIsDay,
+            fallbackRes = weatherIconRes,
+        )
+        views.setImageViewResource(R.id.weather_icon, resolvedWeatherIcon)
+        if (isCustomWeatherPng) {
+            views.setInt(R.id.weather_icon, "setColorFilter", 0)
+        } else {
+            views.setInt(R.id.weather_icon, "setColorFilter", theme.lineColor)
+        }
         views.setTextViewText(R.id.weather_temp, weatherTemp)
         views.setTextColor(R.id.weather_temp, theme.inkColor)
 
@@ -233,9 +304,21 @@ object BlueprintWidgetUpdater {
             views.setInt(R.id.combo_btn_refresh, "setColorFilter", theme.lineColor)
             views.setOnClickPendingIntent(R.id.combo_btn_refresh, refreshPending)
             views.setTextColor(R.id.combo_clock_time, theme.inkColor)
+            if (clockDigitsBitmap != null) {
+                views.setImageViewBitmap(R.id.combo_clock_png_image, clockDigitsBitmap)
+                views.setViewVisibility(R.id.combo_clock_png_image, View.VISIBLE)
+                views.setViewVisibility(R.id.combo_clock_time, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.combo_clock_png_image, View.GONE)
+                views.setViewVisibility(R.id.combo_clock_time, View.VISIBLE)
+            }
             views.setTextColor(R.id.combo_clock_date, theme.mutedColor)
-            views.setImageViewResource(R.id.combo_weather_icon, weatherIconRes)
-            views.setInt(R.id.combo_weather_icon, "setColorFilter", theme.lineColor)
+            views.setImageViewResource(R.id.combo_weather_icon, resolvedWeatherIcon)
+            if (isCustomWeatherPng) {
+                views.setInt(R.id.combo_weather_icon, "setColorFilter", 0)
+            } else {
+                views.setInt(R.id.combo_weather_icon, "setColorFilter", theme.lineColor)
+            }
             views.setTextViewText(R.id.combo_weather_temp, weatherTemp)
             views.setTextColor(R.id.combo_weather_temp, theme.inkColor)
             views.setTextViewText(R.id.combo_weather_city, weatherCity.uppercase())

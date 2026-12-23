@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BlueprintTheme
 import com.example.data.CityResult
+import com.example.data.FrameStyle
 import com.example.data.SystemSnapshot
 import com.example.data.SystemTelemetryReader
 import com.example.data.WeatherRepository
@@ -18,6 +19,8 @@ import com.example.data.WidgetConfig
 import com.example.data.WidgetConfigRepository
 import com.example.data.WidgetSize
 import com.example.data.WidgetType
+import com.example.widget.AssetPackStatus
+import com.example.widget.BlueprintAssetPack
 import com.example.widget.BlueprintWidgetUpdater
 import com.example.work.WidgetUpdateWorker
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +55,7 @@ data class BlueprintUiState(
     val isSearchingCity: Boolean = false,
     val showPinFallbackDialog: Boolean = false,
     val statusMessage: String? = null,
+    val assetPackStatus: AssetPackStatus = AssetPackStatus(0, 0, 0),
 )
 
 class BlueprintViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,6 +78,7 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
                 weather = cachedWeather,
                 system = system,
                 updateIntervalMinutes = configRepo.getUpdateIntervalMinutesSync(),
+                assetPackStatus = BlueprintAssetPack.inspect(appContext),
             )
         }
 
@@ -137,6 +142,8 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
             val tpl = configRepo.getTemplateSync(size)
             tpl.copy(
                 theme = current.theme,
+                frameStyle = current.frameStyle,
+                backgroundOpacity = current.backgroundOpacity,
                 cornerRadiusDp = current.cornerRadiusDp,
                 borderThicknessDp = current.borderThicknessDp,
                 gridOpacity = current.gridOpacity,
@@ -148,6 +155,23 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         _uiState.update { it.copy(config = next) }
+    }
+
+    fun selectFrameStyle(style: FrameStyle) {
+        _uiState.update { state ->
+            val radius = when (style) {
+                FrameStyle.MAML_CAD_BRACKET -> state.config.cornerRadiusDp.coerceIn(0f, 2f)
+                FrameStyle.MINIMAL_WIREFRAME -> 2f
+                FrameStyle.ROUNDED_BOX -> if (state.config.cornerRadiusDp < 6f) 14f else state.config.cornerRadiusDp
+            }
+            state.copy(config = state.config.copy(frameStyle = style, cornerRadiusDp = radius))
+        }
+    }
+
+    fun setBackgroundOpacity(opacity: Float) {
+        _uiState.update { state ->
+            state.copy(config = state.config.copy(backgroundOpacity = opacity.coerceIn(0f, 1f)))
+        }
     }
 
     fun selectType(type: WidgetType) {
@@ -164,7 +188,12 @@ class BlueprintViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setCornerRadius(radiusDp: Float) {
         _uiState.update { state ->
-            state.copy(config = state.config.copy(cornerRadiusDp = radiusDp.coerceIn(4f, 24f)))
+            val clamped = when (state.config.frameStyle) {
+                FrameStyle.MAML_CAD_BRACKET -> radiusDp.coerceIn(0f, 2f)
+                FrameStyle.MINIMAL_WIREFRAME -> radiusDp.coerceIn(0f, 4f)
+                FrameStyle.ROUNDED_BOX -> radiusDp.coerceIn(4f, 24f)
+            }
+            state.copy(config = state.config.copy(cornerRadiusDp = clamped))
         }
     }
 

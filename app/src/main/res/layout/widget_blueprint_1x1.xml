@@ -10,7 +10,7 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/cd_widget_background"
         android:scaleType="fitXY"
-        android:src="@drawable/bg_blueprint_navy" />
+        android:src="@drawable/bg_blueprint_transparent" />
 
     <!-- CLOCK MODE -->
     <LinearLayout

@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -266,6 +267,21 @@ fun BlueprintLivePreview(
     val wifiLabel = system?.networkLabel ?: "WIFI"
     val isWifi = system?.isWifiConnected ?: true
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val previewFrameBitmap = remember(
+        config.size,
+        config.type,
+        config.theme,
+        config.frameStyle,
+        config.backgroundOpacity,
+        config.cornerRadiusDp,
+        config.borderThicknessDp,
+        config.gridOpacity,
+        config.showCornerTicks,
+    ) {
+        com.example.widget.BlueprintBitmapRenderer.renderBackground(context, config)
+    }
+
     val maxPreviewWidth = when (config.size) {
         WidgetSize.S1X1 -> 126.dp
         WidgetSize.S2X2 -> 196.dp
@@ -274,7 +290,16 @@ fun BlueprintLivePreview(
         WidgetSize.S4X3 -> 336.dp
     }
 
-    // Outer technical ruler stage
+    val innerPadH = when (config.frameStyle) {
+        com.example.data.FrameStyle.MAML_CAD_BRACKET -> if (config.size == WidgetSize.S1X1) 8.dp else 18.dp
+        else -> 12.dp
+    }
+    val innerPadV = when (config.frameStyle) {
+        com.example.data.FrameStyle.MAML_CAD_BRACKET -> if (config.size == WidgetSize.S1X1) 8.dp else 14.dp
+        else -> 10.dp
+    }
+
+    // Outer technical wallpaper-simulation stage so user sees true 0% transparency
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -284,17 +309,26 @@ fun BlueprintLivePreview(
             .padding(horizontal = 16.dp, vertical = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Drafting ruler ticks along top & left of stage
+        // Simulated home screen wallpaper grid behind the transparent widget
         Canvas(modifier = Modifier.matchParentSize()) {
-            val tickColor = BpLineCyan.copy(alpha = 0.25f)
-            var tx = 8.dp.toPx()
-            var idx = 0
-            while (tx < size.width - 8.dp.toPx()) {
-                val h = if (idx % 4 == 0) 8.dp.toPx() else 4.dp.toPx()
-                drawLine(tickColor, Offset(tx, -12.dp.toPx()), Offset(tx, -12.dp.toPx() + h), 1f)
-                tx += 10.dp.toPx()
-                idx++
+            val step = 18.dp.toPx()
+            val wpGrid = Color(0xFF1F4B8E).copy(alpha = 0.28f)
+            var gx = 0f
+            while (gx < size.width) {
+                drawLine(wpGrid, Offset(gx, 0f), Offset(gx, size.height), 1f)
+                gx += step
             }
+            var gy = 0f
+            while (gy < size.height) {
+                drawLine(wpGrid, Offset(0f, gy), Offset(size.width, gy), 1f)
+                gy += step
+            }
+            // Subtle wallpaper horizon glow so 0% opacity feels unmistakable
+            drawCircle(
+                color = Color(0xFF2B6CB0).copy(alpha = 0.14f),
+                radius = size.maxDimension * 0.45f,
+                center = Offset(size.width * 0.78f, size.height * 0.2f),
+            )
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -305,9 +339,9 @@ fun BlueprintLivePreview(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "SCALE 1:1 // ${config.size.label} (${config.size.minWidthDp}×${config.size.minHeightDp}dp)",
+                    text = "${config.frameStyle.shortCode} // ${config.size.label} • BG ${(config.backgroundOpacity * 100f).roundToInt()}%",
                     style = MaterialTheme.typography.labelSmall,
-                    color = BpLineCyan.copy(alpha = 0.8f),
+                    color = BpLineCyan.copy(alpha = 0.9f),
                 )
                 Text(
                     text = mode.shortCode,
@@ -320,79 +354,30 @@ fun BlueprintLivePreview(
                 modifier = Modifier
                     .widthIn(max = maxPreviewWidth)
                     .fillMaxWidth()
-                    .aspectRatio(config.size.aspectRatio)
-                    .clip(RoundedCornerShape(config.cornerRadiusDp.dp))
-                    .background(bgColor),
+                    .aspectRatio(config.size.aspectRatio),
             ) {
-                // Grid + divider + ticks + wireframe border
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (config.gridOpacity > 0.005f) {
-                        val step = 12.dp.toPx()
-                        val gc = gridColor.copy(alpha = config.gridOpacity)
-                        var gx = step
-                        while (gx < size.width) {
-                            drawLine(gc, Offset(gx, 0f), Offset(gx, size.height), 1f)
-                            gx += step
-                        }
-                        var gy = step
-                        while (gy < size.height) {
-                            drawLine(gc, Offset(0f, gy), Offset(size.width, gy), 1f)
-                            gy += step
-                        }
-                    }
+                // Exact same transparent-capable MAML CAD Bitmap used on HyperOS 3 home screen
+                androidx.compose.foundation.Image(
+                    bitmap = remember(previewFrameBitmap) {
+                        previewFrameBitmap.asImageBitmap()
+                    },
+                    contentDescription = stringResource(R.string.cd_widget_background),
+                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
-                    if (mode == WidgetType.COMBO && config.size.supportsCombo) {
-                        val divColor = lineColor.copy(alpha = 0.35f)
-                        drawLine(
-                            divColor,
-                            Offset(10.dp.toPx(), size.height * 0.78f),
-                            Offset(size.width - 10.dp.toPx(), size.height * 0.78f),
-                            1.2f,
-                        )
-                        if (config.size == WidgetSize.S4X3) {
-                            drawLine(
-                                divColor,
-                                Offset(10.dp.toPx(), size.height * 0.44f),
-                                Offset(size.width - 10.dp.toPx(), size.height * 0.44f),
-                                1.2f,
-                            )
-                        }
-                    }
-
-                    if (config.showCornerTicks) {
-                        val m = maxOf(8.dp.toPx(), (config.cornerRadiusDp * 0.52f).dp.toPx())
-                        val arm = 3.5.dp.toPx()
-                        val tc = lineColor.copy(alpha = 0.85f)
-                        listOf(
-                            Offset(m, m),
-                            Offset(size.width - m, m),
-                            Offset(m, size.height - m),
-                            Offset(size.width - m, size.height - m),
-                        ).forEach { pt ->
-                            drawLine(tc, Offset(pt.x - arm, pt.y), Offset(pt.x + arm, pt.y), 1.4f)
-                            drawLine(tc, Offset(pt.x, pt.y - arm), Offset(pt.x, pt.y + arm), 1.4f)
-                        }
-                    }
-
-                    val stroke = config.borderThicknessDp.dp.toPx()
-                    val half = stroke / 2f
-                    val r = config.cornerRadiusDp.dp.toPx()
-                    drawRoundRect(
-                        color = lineColor,
-                        topLeft = Offset(half, half),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(width = stroke),
-                    )
-                }
-
-                // Content matching exact size & mode
+                // Content matching exact size & mode (padded inside CAD brackets & dimension arrows)
                 val wCity = (weather?.cityName ?: config.cityName).uppercase(Locale.getDefault())
                 val wTemp = weather?.tempDisplay ?: "--°"
                 val wCond = weather?.conditionLabel ?: "SYNCING"
                 val wIcon = weather?.iconRes ?: R.drawable.ic_bp_sun
                 val wMeta = weather?.let { "HUM ${it.humidityPercent}% • WIND ${it.windSpeedKmh.roundToInt()} km/h" } ?: "OPEN-METEO"
 
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = innerPadH, vertical = innerPadV),
+                ) {
                 when (config.size) {
                     WidgetSize.S1X1 -> {
                         Column(
@@ -654,6 +639,7 @@ fun BlueprintLivePreview(
                             }
                         }
                     }
+                }
                 }
             }
         }

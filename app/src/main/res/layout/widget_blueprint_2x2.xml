@@ -10,7 +10,7 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/cd_widget_background"
         android:scaleType="fitXY"
-        android:src="@drawable/bg_blueprint_navy" />
+        android:src="@drawable/bg_blueprint_transparent" />
 
     <!-- CLOCK MODE -->
     <LinearLayout
@@ -19,7 +19,7 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:padding="12dp"
+        android:padding="18dp"
         android:visibility="visible">
 
         <TextView
@@ -30,6 +30,15 @@
             android:text="CLK // 2×2"
             android:textColor="@color/bp_navy_line"
             android:textSize="9sp" />
+
+        <ImageView
+            android:id="@+id/clock_png_image"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="2dp"
+            android:contentDescription="@null"
+            android:scaleType="fitStart"
+            android:visibility="gone" />
 
         <TextClock
             android:id="@+id/clock_time"

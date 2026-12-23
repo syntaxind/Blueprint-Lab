@@ -10,7 +10,7 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/cd_widget_background"
         android:scaleType="fitXY"
-        android:src="@drawable/bg_blueprint_navy" />
+        android:src="@drawable/bg_blueprint_transparent" />
 
     <!-- QUICK COMBO MODE (Default for 4x2) -->
     <LinearLayout
@@ -18,7 +18,10 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="14dp"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="18dp"
         android:visibility="visible">
 
         <LinearLayout
@@ -63,6 +66,14 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1.25"
                 android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/combo_clock_png_image"
+                    android:layout_width="136dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitStart"
+                    android:visibility="gone" />
 
                 <TextClock
                     android:id="@+id/combo_clock_time"
@@ -203,6 +214,14 @@
             android:text="CHRONO // 4×2"
             android:textColor="@color/bp_navy_line"
             android:textSize="10sp" />
+
+        <ImageView
+            android:id="@+id/clock_png_image"
+            android:layout_width="196dp"
+            android:layout_height="62dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
 
         <TextClock
             android:id="@+id/clock_time"

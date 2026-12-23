@@ -50,14 +50,17 @@ class WidgetConfigRepository(private val context: Context) {
             val size = WidgetSize.fromId(syncPrefs.getString("${keyPrefix}size", fallbackSize.id))
             val type = WidgetType.fromId(syncPrefs.getString("${keyPrefix}type", size.defaultType.id))
             val theme = BlueprintTheme.fromId(syncPrefs.getString("${keyPrefix}theme", BlueprintTheme.DARK_CAD_NAVY.id))
+            val frameStyle = FrameStyle.fromId(syncPrefs.getString("${keyPrefix}frame", FrameStyle.MAML_CAD_BRACKET.id))
             return WidgetConfig(
                 appWidgetId = appWidgetId,
                 size = size,
                 type = type,
                 theme = theme,
-                cornerRadiusDp = syncPrefs.getFloat("${keyPrefix}radius", 14f),
-                borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.4f),
-                gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0.16f),
+                frameStyle = frameStyle,
+                backgroundOpacity = syncPrefs.getFloat("${keyPrefix}bg_alpha", 0f),
+                cornerRadiusDp = syncPrefs.getFloat("${keyPrefix}radius", 1f),
+                borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.2f),
+                gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0f),
                 showCornerTicks = syncPrefs.getBoolean("${keyPrefix}ticks", true),
                 cityName = syncPrefs.getString("${keyPrefix}city", "San Francisco") ?: "San Francisco",
                 latitude = java.lang.Double.longBitsToDouble(
@@ -75,14 +78,17 @@ class WidgetConfigRepository(private val context: Context) {
         val keyPrefix = "tpl_${size.id}_"
         val type = WidgetType.fromId(syncPrefs.getString("${keyPrefix}type", size.defaultType.id))
         val theme = BlueprintTheme.fromId(syncPrefs.getString("${keyPrefix}theme", BlueprintTheme.DARK_CAD_NAVY.id))
+        val frameStyle = FrameStyle.fromId(syncPrefs.getString("${keyPrefix}frame", FrameStyle.MAML_CAD_BRACKET.id))
         return WidgetConfig(
             appWidgetId = WidgetConfig.UNBOUND_WIDGET_ID,
             size = size,
             type = if (type == WidgetType.COMBO && !size.supportsCombo) size.defaultType else type,
             theme = theme,
+            frameStyle = frameStyle,
+            backgroundOpacity = syncPrefs.getFloat("${keyPrefix}bg_alpha", 0f),
             cornerRadiusDp = syncPrefs.getFloat("${keyPrefix}radius", defaultRadiusFor(size)),
-            borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.4f),
-            gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0.16f),
+            borderThicknessDp = syncPrefs.getFloat("${keyPrefix}border", 1.2f),
+            gridOpacity = syncPrefs.getFloat("${keyPrefix}grid", 0f),
             showCornerTicks = syncPrefs.getBoolean("${keyPrefix}ticks", true),
             cityName = syncPrefs.getString("${keyPrefix}city", "San Francisco") ?: "San Francisco",
             latitude = java.lang.Double.longBitsToDouble(
@@ -130,7 +136,7 @@ class WidgetConfigRepository(private val context: Context) {
     suspend fun deleteWidgetConfig(appWidgetId: Int) {
         val prefix = "w_${appWidgetId}_"
         syncPrefs.edit().apply {
-            listOf("size", "type", "theme", "radius", "border", "grid", "ticks", "city", "lat", "lon")
+            listOf("size", "type", "theme", "frame", "bg_alpha", "radius", "border", "grid", "ticks", "city", "lat", "lon")
                 .forEach { remove("$prefix$it") }
             apply()
         }
@@ -138,6 +144,8 @@ class WidgetConfigRepository(private val context: Context) {
             prefs.remove(stringPreferencesKey("${prefix}size"))
             prefs.remove(stringPreferencesKey("${prefix}type"))
             prefs.remove(stringPreferencesKey("${prefix}theme"))
+            prefs.remove(stringPreferencesKey("${prefix}frame"))
+            prefs.remove(floatPreferencesKey("${prefix}bg_alpha"))
             prefs.remove(floatPreferencesKey("${prefix}radius"))
             prefs.remove(floatPreferencesKey("${prefix}border"))
             prefs.remove(floatPreferencesKey("${prefix}grid"))
@@ -156,6 +164,8 @@ class WidgetConfigRepository(private val context: Context) {
         editor.putString("${prefix}size", config.size.id)
         editor.putString("${prefix}type", config.effectiveType().id)
         editor.putString("${prefix}theme", config.theme.id)
+        editor.putString("${prefix}frame", config.frameStyle.id)
+        editor.putFloat("${prefix}bg_alpha", config.backgroundOpacity)
         editor.putFloat("${prefix}radius", config.cornerRadiusDp)
         editor.putFloat("${prefix}border", config.borderThicknessDp)
         editor.putFloat("${prefix}grid", config.gridOpacity)
@@ -173,6 +183,8 @@ class WidgetConfigRepository(private val context: Context) {
         prefs[stringPreferencesKey("${prefix}size")] = config.size.id
         prefs[stringPreferencesKey("${prefix}type")] = config.effectiveType().id
         prefs[stringPreferencesKey("${prefix}theme")] = config.theme.id
+        prefs[stringPreferencesKey("${prefix}frame")] = config.frameStyle.id
+        prefs[floatPreferencesKey("${prefix}bg_alpha")] = config.backgroundOpacity
         prefs[floatPreferencesKey("${prefix}radius")] = config.cornerRadiusDp
         prefs[floatPreferencesKey("${prefix}border")] = config.borderThicknessDp
         prefs[floatPreferencesKey("${prefix}grid")] = config.gridOpacity
@@ -182,13 +194,7 @@ class WidgetConfigRepository(private val context: Context) {
         prefs[doublePreferencesKey("${prefix}lon")] = config.longitude
     }
 
-    private fun defaultRadiusFor(size: WidgetSize): Float = when (size) {
-        WidgetSize.S1X1 -> 14f
-        WidgetSize.S2X2 -> 16f
-        WidgetSize.S4X1 -> 14f
-        WidgetSize.S4X2 -> 16f
-        WidgetSize.S4X3 -> 18f
-    }
+    private fun defaultRadiusFor(size: WidgetSize): Float = 1f
 
     companion object {
         private const val SYNC_PREFS_NAME = "blueprint_widget_sync_cache"

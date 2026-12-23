@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.BlueprintTheme
+import com.example.data.FrameStyle
 import com.example.data.WidgetSize
 import com.example.data.WidgetType
 import com.example.ui.BlueprintUiState
@@ -67,6 +68,8 @@ fun EditorScreen(
     onSelectSize: (WidgetSize) -> Unit,
     onSelectType: (WidgetType) -> Unit,
     onSelectTheme: (BlueprintTheme) -> Unit,
+    onSelectFrameStyle: (FrameStyle) -> Unit,
+    onBackgroundOpacityChange: (Float) -> Unit,
     onCornerRadiusChange: (Float) -> Unit,
     onBorderThicknessChange: (Float) -> Unit,
     onGridOpacityChange: (Float) -> Unit,
@@ -114,6 +117,8 @@ fun EditorScreen(
                         onSelectSize = onSelectSize,
                         onSelectType = onSelectType,
                         onSelectTheme = onSelectTheme,
+                        onSelectFrameStyle = onSelectFrameStyle,
+                        onBackgroundOpacityChange = onBackgroundOpacityChange,
                         onCornerRadiusChange = onCornerRadiusChange,
                         onBorderThicknessChange = onBorderThicknessChange,
                         onGridOpacityChange = onGridOpacityChange,
@@ -136,6 +141,8 @@ fun EditorScreen(
                     onSelectSize = onSelectSize,
                     onSelectType = onSelectType,
                     onSelectTheme = onSelectTheme,
+                    onSelectFrameStyle = onSelectFrameStyle,
+                    onBackgroundOpacityChange = onBackgroundOpacityChange,
                     onCornerRadiusChange = onCornerRadiusChange,
                     onBorderThicknessChange = onBorderThicknessChange,
                     onGridOpacityChange = onGridOpacityChange,
@@ -218,6 +225,8 @@ private fun ControlsColumn(
     onSelectSize: (WidgetSize) -> Unit,
     onSelectType: (WidgetType) -> Unit,
     onSelectTheme: (BlueprintTheme) -> Unit,
+    onSelectFrameStyle: (FrameStyle) -> Unit,
+    onBackgroundOpacityChange: (Float) -> Unit,
     onCornerRadiusChange: (Float) -> Unit,
     onBorderThicknessChange: (Float) -> Unit,
     onGridOpacityChange: (Float) -> Unit,
@@ -367,20 +376,75 @@ private fun ControlsColumn(
     }
 
     BlueprintWireCard(
-        headerTag = "03 // GEOMETRY & WIREFRAME",
-        headerTrail = "CAD SPEC",
+        headerTag = "03 // FRAME STYLE (MAML CAD)",
+        headerTrail = cfg.frameStyle.shortCode,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FrameStyle.entries.forEach { style ->
+                val selected = cfg.frameStyle == style
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) BpNavySurfaceHigh else BpNavyBg)
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) BpLineCyan else BpLineSoft,
+                            shape = RoundedCornerShape(8.dp),
+                        )
+                        .clickable { onSelectFrameStyle(style) }
+                        .testTag("frame_style_${style.id}")
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(style.label, style = MaterialTheme.typography.titleMedium, color = BpInkIce)
+                        Text(style.description, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (selected) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = BpLineCyan, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    BlueprintWireCard(
+        headerTag = "04 // TRANSPARENCY & GEOMETRY",
+        headerTrail = "BG ${(cfg.backgroundOpacity * 100f).roundToInt()}%",
     ) {
         GeometrySlider(
-            label = "Corner Radius",
+            label = "Background Opacity (0% = Wallpaper)",
+            valueLabel = "${(cfg.backgroundOpacity * 100f).roundToInt()}%",
+            value = cfg.backgroundOpacity,
+            valueRange = 0f..1f,
+            onValueChange = onBackgroundOpacityChange,
+            testTag = "slider_bg_opacity",
+        )
+        Spacer(Modifier.height(6.dp))
+        val radiusRange = when (cfg.frameStyle) {
+            FrameStyle.MAML_CAD_BRACKET -> 0f..2f
+            FrameStyle.MINIMAL_WIREFRAME -> 0f..4f
+            FrameStyle.ROUNDED_BOX -> 4f..24f
+        }
+        val radiusTitle = when (cfg.frameStyle) {
+            FrameStyle.MAML_CAD_BRACKET -> "Inner Frame Corner (Sharp 0–2dp)"
+            FrameStyle.MINIMAL_WIREFRAME -> "Corner Radius (Sharp 0–4dp)"
+            FrameStyle.ROUNDED_BOX -> "Corner Radius"
+        }
+        GeometrySlider(
+            label = radiusTitle,
             valueLabel = "${cfg.cornerRadiusDp.roundToInt()} dp",
-            value = cfg.cornerRadiusDp,
-            valueRange = 4f..24f,
+            value = cfg.cornerRadiusDp.coerceIn(radiusRange),
+            valueRange = radiusRange,
             onValueChange = onCornerRadiusChange,
             testTag = "slider_corner_radius",
         )
         Spacer(Modifier.height(6.dp))
         GeometrySlider(
-            label = "Border Thickness",
+            label = "Border / Bracket Thickness",
             valueLabel = "${String.format("%.1f", cfg.borderThicknessDp)} dp",
             value = cfg.borderThicknessDp,
             valueRange = 0.6f..3.0f,
@@ -389,7 +453,7 @@ private fun ControlsColumn(
         )
         Spacer(Modifier.height(6.dp))
         GeometrySlider(
-            label = "Grid Overlay Opacity",
+            label = "Widget Grid Overlay (0% = No Double Grid)",
             valueLabel = "${(cfg.gridOpacity * 100f).roundToInt()}%",
             value = cfg.gridOpacity,
             valueRange = 0f..0.45f,
@@ -405,7 +469,7 @@ private fun ControlsColumn(
         ) {
             Column {
                 Text("Corner '+' Registration Ticks", style = MaterialTheme.typography.bodyMedium, color = BpInkIce)
-                Text("Technical CAD crosshair markers", style = MaterialTheme.typography.labelSmall)
+                Text("Offset CAD crosshair markers", style = MaterialTheme.typography.labelSmall)
             }
             Switch(
                 checked = cfg.showCornerTicks,
@@ -423,7 +487,33 @@ private fun ControlsColumn(
     }
 
     BlueprintWireCard(
-        headerTag = "04 // WEATHER LOCATION",
+        headerTag = "05 // MAML ASSET PACK HOOK",
+        headerTrail = "${state.assetPackStatus.totalFound}/${state.assetPackStatus.expectedTotal} PNG",
+    ) {
+        Text(
+            "Drop extracted .mtz PNGs into app/src/main/res/drawable-nodpi/ (fallback vectors stay active until present):",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "• Digits (${state.assetPackStatus.digitPngCount}/11): digit_0..digit_9.png, digit_colon.png",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (state.assetPackStatus.hasCompleteClockDigits) BpStatusOk else BpLineCyan,
+        )
+        Text(
+            "• Weather (${state.assetPackStatus.weatherPngCount}/6): wth_sun, wth_moon, wth_cloud, wth_rain, wth_snow, wth_storm.png",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (state.assetPackStatus.weatherPngCount > 0) BpStatusOk else BpLineCyan,
+        )
+        Text(
+            "• Frames (${state.assetPackStatus.framePngCount}/5): frame_1x1, frame_2x2, frame_4x1, frame_4x2 (or frame_2x4), frame_4x3.png",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (state.assetPackStatus.framePngCount > 0) BpStatusOk else BpLineCyan,
+        )
+    }
+
+    BlueprintWireCard(
+        headerTag = "06 // WEATHER LOCATION",
         headerTrail = "OPEN-METEO",
     ) {
         Row(

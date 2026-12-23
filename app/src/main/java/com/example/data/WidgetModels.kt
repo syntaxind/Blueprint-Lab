@@ -152,14 +152,46 @@ enum class BlueprintTheme(
     }
 }
 
+enum class FrameStyle(
+    val id: String,
+    val label: String,
+    val shortCode: String,
+    val description: String,
+) {
+    MAML_CAD_BRACKET(
+        id = "maml_cad",
+        label = "CAD Bracket (MAML)",
+        shortCode = "MAML",
+        description = "L-brackets, arrowheads, ruler ticks & + markers",
+    ),
+    MINIMAL_WIREFRAME(
+        id = "minimal_wire",
+        label = "Minimal Wireframe",
+        shortCode = "WIRE",
+        description = "Sharp hairline frame with corner + markers",
+    ),
+    ROUNDED_BOX(
+        id = "rounded_box",
+        label = "Rounded Box",
+        shortCode = "BOX",
+        description = "Classic rounded wireframe card",
+    );
+
+    companion object {
+        fun fromId(id: String?): FrameStyle = entries.firstOrNull { it.id == id } ?: MAML_CAD_BRACKET
+    }
+}
+
 data class WidgetConfig(
     val appWidgetId: Int = UNBOUND_WIDGET_ID,
     val size: WidgetSize = WidgetSize.S4X2,
     val type: WidgetType = WidgetType.COMBO,
     val theme: BlueprintTheme = BlueprintTheme.DARK_CAD_NAVY,
-    val cornerRadiusDp: Float = 14f,
-    val borderThicknessDp: Float = 1.4f,
-    val gridOpacity: Float = 0.16f,
+    val frameStyle: FrameStyle = FrameStyle.MAML_CAD_BRACKET,
+    val backgroundOpacity: Float = 0f,
+    val cornerRadiusDp: Float = 1f,
+    val borderThicknessDp: Float = 1.2f,
+    val gridOpacity: Float = 0f,
     val showCornerTicks: Boolean = true,
     val cityName: String = "San Francisco",
     val latitude: Double = 37.7749,
