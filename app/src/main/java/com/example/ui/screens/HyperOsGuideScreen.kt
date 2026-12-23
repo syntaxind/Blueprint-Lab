@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Launch
 import androidx.compose.material.icons.rounded.LockOpen
@@ -34,6 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +47,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.BlueprintUiState
 import com.example.ui.components.BlueprintWireCard
 import com.example.ui.theme.BpInkIce
@@ -50,6 +59,8 @@ import com.example.ui.theme.BpMutedBlue
 import com.example.ui.theme.BpNavyBg
 import com.example.ui.theme.BpNavyDeep
 import com.example.ui.theme.BpStatusOk
+import com.example.ui.theme.BpStatusWarn
+import com.example.widget.ClockTickScheduler
 import kotlin.math.roundToInt
 
 @Composable
@@ -59,7 +70,22 @@ fun HyperOsGuideScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val sys = state.system
+    var exactAlarmAllowed by remember {
+        mutableStateOf(ClockTickScheduler.canScheduleExactAlarms(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                exactAlarmAllowed = ClockTickScheduler.canScheduleExactAlarms(context)
+                ClockTickScheduler.scheduleNextMinuteIfNeeded(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(
         modifier = modifier
@@ -73,7 +99,7 @@ fun HyperOsGuideScreen(
             headerTrail = "ANDROID ${Build.VERSION.RELEASE}",
         ) {
             Text(
-                "Blueprint Lab uses native RemoteViews XML layouts and TextClock so widgets never freeze. For uninterrupted WorkManager weather sync on HyperOS 3, apply these three toggles:",
+                "PNG clock widgets sync on exact minute boundaries while the screen is on (zero weather calls on minute ticks). For reliable live clock updates and WorkManager weather sync on HyperOS 3, apply these settings:",
                 style = MaterialTheme.typography.bodyMedium,
                 color = BpInkIce,
             )
@@ -98,6 +124,11 @@ fun HyperOsGuideScreen(
                 step = "03",
                 title = "Lock in Recents (Optional)",
                 desc = "Open Recents → long-press Blueprint Lab → tap the Lock icon to keep widget receivers warm.",
+            )
+            Spacer(Modifier.height(8.dp))
+            ExactAlarmStatusCard(
+                allowed = exactAlarmAllowed,
+                onOpenSettings = { openExactAlarmSettings(context) },
             )
 
             Spacer(Modifier.height(12.dp))
@@ -170,7 +201,7 @@ fun HyperOsGuideScreen(
             ) {
                 Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = BpStatusOk, modifier = Modifier.size(16.dp))
                 Text(
-                    "Only INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE",
+                    "INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, SCHEDULE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED",
                     style = MaterialTheme.typography.labelSmall,
                     color = BpStatusOk,
                 )
@@ -222,6 +253,90 @@ private fun DiagRow(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.labelSmall)
         Text(value, style = MaterialTheme.typography.labelMedium, color = BpInkIce)
     }
+}
+
+@Composable
+private fun ExactAlarmStatusCard(
+    allowed: Boolean,
+    onOpenSettings: () -> Unit,
+) {
+    val statusColor = if (allowed) BpStatusOk else BpStatusWarn
+    val statusText = if (allowed) "EXACT (ON)" else "ACTION NEEDED"
+    val buttonLabel = if (allowed) "EXACT ALARM SETTINGS" else "ALLOW EXACT ALARMS"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(BpNavyBg)
+            .border(1.dp, if (allowed) BpLineSoft else BpStatusWarn.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = statusColor, modifier = Modifier.size(22.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "04 // Exact Minute Clock Alarm",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = BpInkIce,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor,
+                    )
+                }
+                Text(
+                    if (allowed) {
+                        "PNG clock digits update cleanly at :00s whenever the screen is on. Weather stays on WorkManager."
+                    } else {
+                        "Allow \"Alarms & reminders\" so imported PNG clock widgets change right at :00s without getting delayed."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BpMutedBlue,
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("open_exact_alarm_button"),
+            shape = RoundedCornerShape(8.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, statusColor),
+        ) {
+            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = statusColor, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(buttonLabel, style = MaterialTheme.typography.labelLarge, color = statusColor)
+        }
+    }
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            return
+        } catch (_: Exception) {
+        }
+    }
+    openAppInfoSettings(context)
 }
 
 private fun openAppInfoSettings(context: Context) {

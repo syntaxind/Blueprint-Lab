@@ -50,6 +50,61 @@ object BlueprintWidgetUpdater {
         return result
     }
 
+    fun hasAnyActiveWidgets(context: Context): Boolean = getActiveWidgets(context).isNotEmpty()
+
+    fun hasActiveClockWidgets(context: Context): Boolean {
+        val active = getActiveWidgets(context)
+        if (active.isEmpty()) return false
+        val configRepo = WidgetConfigRepository(context)
+        return active.any { (id, size) ->
+            val mode = configRepo.getConfigSync(id, size).effectiveType()
+            mode == WidgetType.CLOCK || mode == WidgetType.COMBO
+        }
+    }
+
+    /**
+     * Fast cached-only redraw for Clock and Combo widgets (used on minute ticks, screen-on,
+     * unlock, and time/timezone/date changes). Zero network or WorkManager calls.
+     */
+    fun updateClockWidgetsOnly(context: Context) {
+        val active = getActiveWidgets(context)
+        if (active.isEmpty()) return
+        val manager = AppWidgetManager.getInstance(context)
+        val configRepo = WidgetConfigRepository(context)
+        val weatherRepo = WeatherRepository(context)
+        val sys = SystemTelemetryReader.read(context)
+
+        active.forEach { (appWidgetId, size) ->
+            val config = configRepo.getConfigSync(appWidgetId, size)
+            val mode = config.effectiveType()
+            if (mode == WidgetType.CLOCK || mode == WidgetType.COMBO) {
+                val weather = weatherRepo.getCachedWeather(config.cityName)
+                val views = buildRemoteViews(
+                    context = context,
+                    appWidgetId = appWidgetId,
+                    config = config,
+                    weatherCity = weather.cityName,
+                    weatherTemp = weather.tempDisplay,
+                    weatherCondition = weather.conditionLabel,
+                    weatherHumidity = weather.humidityPercent,
+                    weatherWindKmh = weather.windSpeedKmh,
+                    weatherCode = weather.weatherCode,
+                    weatherIsDay = weather.isDay,
+                    weatherIconRes = weather.iconRes,
+                    batteryPercent = sys.batteryPercent,
+                    isCharging = sys.isCharging,
+                    usedRamGb = sys.usedRamGb,
+                    totalRamGb = sys.totalRamGb,
+                    freeStorageGb = sys.freeStorageGb,
+                    totalStorageGb = sys.totalStorageGb,
+                    isWifiConnected = sys.isWifiConnected,
+                    networkLabel = sys.networkLabel,
+                )
+                manager.updateAppWidget(appWidgetId, views)
+            }
+        }
+    }
+
     fun updateAllWidgets(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         WidgetSize.entries.forEach { size ->
@@ -58,6 +113,7 @@ object BlueprintWidgetUpdater {
                 updateWidgets(context, manager, ids, size)
             }
         }
+        ClockTickScheduler.scheduleNextMinuteIfNeeded(context)
     }
 
     fun updateWidgets(

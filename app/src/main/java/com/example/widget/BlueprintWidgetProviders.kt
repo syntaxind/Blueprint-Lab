@@ -21,6 +21,7 @@ abstract class BaseBlueprintWidgetProvider(
         appWidgetIds: IntArray,
     ) {
         BlueprintWidgetUpdater.updateWidgets(context, appWidgetManager, appWidgetIds, widgetSize)
+        ClockTickScheduler.scheduleNextMinuteIfNeeded(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -37,6 +38,7 @@ abstract class BaseBlueprintWidgetProvider(
                 BlueprintWidgetUpdater.updateAllWidgets(context)
             }
             WidgetUpdateWorker.enqueueImmediate(context)
+            ClockTickScheduler.scheduleNextMinuteIfNeeded(context)
         }
     }
 
@@ -47,6 +49,7 @@ abstract class BaseBlueprintWidgetProvider(
             try {
                 val repo = WidgetConfigRepository(context)
                 appWidgetIds.forEach { repo.deleteWidgetConfig(it) }
+                ClockTickScheduler.cancelIfNoClockWidgets(context)
             } finally {
                 pending.finish()
             }
@@ -57,6 +60,16 @@ abstract class BaseBlueprintWidgetProvider(
         super.onEnabled(context)
         val interval = WidgetConfigRepository(context).getUpdateIntervalMinutesSync()
         WidgetUpdateWorker.schedulePeriodic(context, interval)
+        ClockTickScheduler.refreshClockAndReschedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        if (!BlueprintWidgetUpdater.hasAnyActiveWidgets(context)) {
+            ClockTickScheduler.cancel(context)
+        } else {
+            ClockTickScheduler.cancelIfNoClockWidgets(context)
+        }
     }
 }
 
