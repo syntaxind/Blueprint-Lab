@@ -154,13 +154,23 @@ object BlueprintWidgetUpdater {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        // 4. Toggle visible mode group & apply consistent inner safe margins
+        // 4. Toggle visible mode group & apply consistent inner safe margins based on real launcher widget bounds
         val hasCustomFrame = BlueprintAssetPack.hasFrameFor(context, config.size)
         val showHeader = config.showHeaderTag
         val density = context.resources.displayMetrics.density
         val (padXFrac, padYFrac) = BlueprintAssetPack.innerSafePaddingFractions(config.size)
-        val safePadX = (config.size.minWidthDp * padXFrac * density).roundToInt()
-        val safePadY = (config.size.minHeightDp * padYFrac * density).roundToInt()
+        val widgetOpts = try {
+            if (appWidgetId > 0) AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId) else null
+        } catch (_: Exception) {
+            null
+        }
+        val optWidthDp = widgetOpts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val optHeightDp = widgetOpts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        val effWidthDp = maxOf(config.size.minWidthDp, optWidthDp)
+        val effHeightDp = maxOf(config.size.minHeightDp, optHeightDp)
+        val minPadDp = if (config.size == WidgetSize.S1X1) 8f else 22f
+        val safePadX = (maxOf(effWidthDp * padXFrac, if (config.size == WidgetSize.S1X1) 8f else minPadDp) * density).roundToInt()
+        val safePadY = (maxOf(effHeightDp * padYFrac, if (config.size == WidgetSize.S1X1) 8f else minPadDp) * density).roundToInt()
 
         // Optional MAML PNG clock digits override (`digit_0.png`..`digit_9.png`, `digit_colon.png`) for ALL sizes including 1x1
         val clockDigitsBitmap = if (mode == WidgetType.CLOCK || mode == WidgetType.COMBO) {
@@ -176,7 +186,7 @@ object BlueprintWidgetUpdater {
             views.setViewVisibility(R.id.group_combo, if (mode == WidgetType.COMBO) View.VISIBLE else View.GONE)
         }
 
-        // Apply inner safe rect padding cleanly so content never touches frame borders or corners
+        // Apply inner safe rect padding cleanly so content never touches frame borders or L-brackets
         if (hasCustomFrame || config.frameStyle == com.example.data.FrameStyle.MAML_CAD_BRACKET) {
             if (config.size == WidgetSize.S1X1 && clockDigitsBitmap != null) {
                 // Stacked 1x1 digit bitmap already encodes exact 16% safe padding on all 4 sides
@@ -321,6 +331,11 @@ object BlueprintWidgetUpdater {
 
         // 7. Populate Weather views (phone-imported PNG > bundled nodpi > vector fallback)
         val customWeatherBmp = BlueprintAssetPack.loadWeatherBitmap(context, weatherCode, weatherIsDay)
+        val weatherTempBitmap = if (mode == WidgetType.WEATHER || mode == WidgetType.COMBO) {
+            BlueprintAssetPack.renderTemperatureDigitsBitmap(context, weatherTemp, theme.inkColor)
+        } else {
+            null
+        }
         if (customWeatherBmp != null) {
             views.setImageViewBitmap(R.id.weather_icon, customWeatherBmp)
             views.setInt(R.id.weather_icon, "setColorFilter", 0)
@@ -330,6 +345,14 @@ object BlueprintWidgetUpdater {
         }
         views.setTextViewText(R.id.weather_temp, weatherTemp)
         views.setTextColor(R.id.weather_temp, theme.inkColor)
+        if (weatherTempBitmap != null) {
+            views.setImageViewBitmap(R.id.weather_temp_png, weatherTempBitmap)
+            views.setViewVisibility(R.id.weather_temp_png, View.VISIBLE)
+            views.setViewVisibility(R.id.weather_temp, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.weather_temp_png, View.GONE)
+            views.setViewVisibility(R.id.weather_temp, View.VISIBLE)
+        }
 
         if (config.size != WidgetSize.S1X1) {
             views.setTextViewText(R.id.weather_city, weatherCity.uppercase())
@@ -373,7 +396,8 @@ object BlueprintWidgetUpdater {
         // 9. Populate Combo views (4x2 and 4x3)
         if (config.size.supportsCombo) {
             views.setTextColor(R.id.combo_header, theme.lineColor)
-            views.setViewVisibility(R.id.combo_header, headerVis)
+            // Keep INVISIBLE instead of GONE so combo_btn_refresh stays pinned at top-right
+            views.setViewVisibility(R.id.combo_header, if (showHeader) View.VISIBLE else View.INVISIBLE)
             views.setInt(R.id.combo_btn_refresh, "setColorFilter", theme.lineColor)
             views.setOnClickPendingIntent(R.id.combo_btn_refresh, refreshPending)
             views.setTextColor(R.id.combo_clock_time, theme.inkColor)
@@ -395,6 +419,14 @@ object BlueprintWidgetUpdater {
             }
             views.setTextViewText(R.id.combo_weather_temp, weatherTemp)
             views.setTextColor(R.id.combo_weather_temp, theme.inkColor)
+            if (weatherTempBitmap != null) {
+                views.setImageViewBitmap(R.id.combo_weather_temp_png, weatherTempBitmap)
+                views.setViewVisibility(R.id.combo_weather_temp_png, View.VISIBLE)
+                views.setViewVisibility(R.id.combo_weather_temp, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.combo_weather_temp_png, View.GONE)
+                views.setViewVisibility(R.id.combo_weather_temp, View.VISIBLE)
+            }
             views.setTextViewText(R.id.combo_weather_city, weatherCity.uppercase())
             views.setTextColor(R.id.combo_weather_city, theme.inkColor)
             views.setTextViewText(R.id.combo_weather_cond, weatherCondition)

@@ -121,6 +121,15 @@
                         android:src="@drawable/ic_bp_sun"
                         android:tint="@color/bp_navy_line" />
 
+                    <ImageView
+                        android:id="@+id/combo_weather_temp_png"
+                        android:layout_width="56dp"
+                        android:layout_height="28dp"
+                        android:layout_marginStart="6dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+
                     <TextView
                         android:id="@+id/combo_weather_temp"
                         android:layout_width="wrap_content"
@@ -261,47 +270,40 @@
     </LinearLayout>
 
     <!-- WEATHER ONLY MODE -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/group_weather"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="14dp"
+        android:padding="18dp"
         android:visibility="gone">
+
+        <TextView
+            android:id="@+id/weather_tag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:fontFamily="monospace"
+            android:text="METEO // OPEN-METEO"
+            android:textColor="@color/bp_navy_line"
+            android:textSize="9sp" />
+
+        <ImageButton
+            android:id="@+id/btn_refresh"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="top|end"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/cd_refresh_weather"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_bp_refresh"
+            android:tint="@color/bp_navy_line" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/weather_tag"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="monospace"
-                android:text="METEO // OPEN-METEO"
-                android:textColor="@color/bp_navy_line"
-                android:textSize="9sp" />
-
-            <ImageButton
-                android:id="@+id/btn_refresh"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/cd_refresh_weather"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_bp_refresh"
-                android:tint="@color/bp_navy_line" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
+            android:layout_gravity="center"
+            android:gravity="center"
             android:orientation="horizontal">
 
             <ImageView
@@ -312,22 +314,31 @@
                 android:src="@drawable/ic_bp_sun"
                 android:tint="@color/bp_navy_line" />
 
+            <ImageView
+                android:id="@+id/weather_temp_png"
+                android:layout_width="88dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="10dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/weather_temp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="10dp"
                 android:fontFamily="monospace"
+                android:includeFontPadding="false"
                 android:text="--°"
                 android:textColor="@color/bp_navy_ink"
                 android:textSize="40sp"
                 android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="14dp"
-                android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
@@ -362,7 +373,7 @@
                     android:textSize="9sp" />
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
 
     <!-- SYSTEM ONLY MODE -->
     <LinearLayout

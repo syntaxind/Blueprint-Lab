@@ -288,6 +288,14 @@ fun BlueprintLivePreview(
     val customWeatherBmp = remember(weather?.weatherCode, weather?.isDay, assetVersion) {
         weather?.let { BlueprintAssetPack.loadWeatherBitmap(context, it.weatherCode, it.isDay) }
     }
+    val weatherTempBitmap = remember(weather?.tempDisplay, config.theme, mode, assetVersion) {
+        val tempStr = weather?.tempDisplay ?: return@remember null
+        if (mode == WidgetType.WEATHER || mode == WidgetType.COMBO) {
+            BlueprintAssetPack.renderTemperatureDigitsBitmap(context, tempStr, config.theme.inkColor)
+        } else {
+            null
+        }
+    }
     val previewFrameBitmap = remember(
         config.size,
         config.type,
@@ -427,13 +435,22 @@ fun BlueprintLivePreview(
                                             )
                                         }
                                         Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = wTemp,
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
-                                            color = inkColor,
-                                        )
+                                        if (weatherTempBitmap != null) {
+                                            Image(
+                                                bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                contentDescription = wTemp,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxWidth().height(22.dp),
+                                            )
+                                        } else {
+                                            Text(
+                                                text = wTemp,
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 20.sp,
+                                                color = inkColor,
+                                            )
+                                        }
                                     }
                                     WidgetType.SYSTEM -> {
                                         if (showHeader) {
@@ -468,31 +485,71 @@ fun BlueprintLivePreview(
                             ) {
                                 when (mode) {
                                     WidgetType.WEATHER -> {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
                                             if (showHeader) {
-                                                Text("WTH // LIVE", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                            } else {
-                                                Spacer(Modifier.width(1.dp))
-                                            }
-                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (customWeatherBmp != null) {
-                                                Image(
-                                                    bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
-                                                    contentDescription = stringResource(R.string.cd_weather_icon),
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.size(34.dp),
+                                                Text(
+                                                    "WTH // LIVE",
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 9.sp,
+                                                    color = lineColor,
+                                                    modifier = Modifier.align(Alignment.TopStart),
                                                 )
-                                            } else {
-                                                Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(34.dp))
                                             }
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
-                                        }
-                                        Column {
-                                            Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Icon(
+                                                Icons.Rounded.Refresh,
+                                                contentDescription = null,
+                                                tint = lineColor,
+                                                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
+                                            )
+                                            Column(
+                                                modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (customWeatherBmp != null) {
+                                                        Image(
+                                                            bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                            contentDescription = stringResource(R.string.cd_weather_icon),
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.size(34.dp),
+                                                        )
+                                                    } else {
+                                                        Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(34.dp))
+                                                    }
+                                                    Spacer(Modifier.width(8.dp))
+                                                    if (weatherTempBitmap != null) {
+                                                        Image(
+                                                            bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                            contentDescription = wTemp,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.width(68.dp).height(36.dp),
+                                                        )
+                                                    } else {
+                                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(
+                                                    wCond,
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 10.sp,
+                                                    color = lineColor,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                                Text(
+                                                    wCity,
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 9.sp,
+                                                    color = mutedColor,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
                                         }
                                     }
                                     WidgetType.SYSTEM -> {
@@ -577,7 +634,16 @@ fun BlueprintLivePreview(
                                             Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(28.dp))
                                         }
                                         Spacer(Modifier.width(10.dp))
-                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = inkColor)
+                                        if (weatherTempBitmap != null) {
+                                            Image(
+                                                bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                contentDescription = wTemp,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.width(56.dp).height(28.dp),
+                                            )
+                                        } else {
+                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = inkColor)
+                                        }
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -676,7 +742,16 @@ fun BlueprintLivePreview(
                                                     Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(30.dp))
                                                 }
                                                 Spacer(Modifier.width(10.dp))
-                                                Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                                if (weatherTempBitmap != null) {
+                                                    Image(
+                                                        bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                        contentDescription = wTemp,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.width(68.dp).height(34.dp),
+                                                    )
+                                                } else {
+                                                    Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = inkColor)
+                                                }
                                                 Spacer(Modifier.width(12.dp))
                                                 Column {
                                                     Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -724,7 +799,16 @@ fun BlueprintLivePreview(
                                                             Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(22.dp))
                                                         }
                                                         Spacer(Modifier.width(6.dp))
-                                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = inkColor)
+                                                        if (weatherTempBitmap != null) {
+                                                            Image(
+                                                                bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                                contentDescription = wTemp,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.width(56.dp).height(28.dp),
+                                                            )
+                                                        } else {
+                                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = inkColor)
+                                                        }
                                                     }
                                                     Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 8.sp, color = mutedColor)
@@ -782,35 +866,92 @@ fun BlueprintLivePreview(
                                         )
                                     }
                                     WidgetType.WEATHER -> {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
                                             if (showHeader) {
-                                                Text("METEO // OPEN-METEO", fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = lineColor)
-                                            } else {
-                                                Spacer(Modifier.width(1.dp))
-                                            }
-                                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = lineColor, modifier = Modifier.size(16.dp))
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (customWeatherBmp != null) {
-                                                Image(
-                                                    bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
-                                                    contentDescription = stringResource(R.string.cd_weather_icon),
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.size(40.dp),
+                                                Text(
+                                                    if (isTall) "METEO // 4×3 LIVE" else "METEO // OPEN-METEO",
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 9.sp,
+                                                    color = lineColor,
+                                                    modifier = Modifier.align(Alignment.TopStart),
                                                 )
-                                            } else {
-                                                Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(40.dp))
                                             }
-                                            Spacer(Modifier.width(12.dp))
-                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 38.sp, color = inkColor)
-                                            Spacer(Modifier.width(14.dp))
-                                            Column {
-                                                Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor)
-                                                Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                            Icon(
+                                                Icons.Rounded.Refresh,
+                                                contentDescription = null,
+                                                tint = lineColor,
+                                                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
+                                            )
+                                            if (isTall) {
+                                                Column(
+                                                    modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        if (customWeatherBmp != null) {
+                                                            Image(
+                                                                bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                                contentDescription = stringResource(R.string.cd_weather_icon),
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(48.dp),
+                                                            )
+                                                        } else {
+                                                            Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(48.dp))
+                                                        }
+                                                        Spacer(Modifier.width(12.dp))
+                                                        if (weatherTempBitmap != null) {
+                                                            Image(
+                                                                bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                                contentDescription = wTemp,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.width(104.dp).height(52.dp),
+                                                            )
+                                                        } else {
+                                                            Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, color = inkColor)
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.height(8.dp))
+                                                    Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, color = lineColor, textAlign = TextAlign.Center)
+                                                    Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = mutedColor, textAlign = TextAlign.Center)
+                                                    Spacer(Modifier.height(2.dp))
+                                                    Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor, textAlign = TextAlign.Center)
+                                                }
+                                            } else {
+                                                Row(
+                                                    modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (customWeatherBmp != null) {
+                                                        Image(
+                                                            bitmap = remember(customWeatherBmp) { customWeatherBmp.asImageBitmap() },
+                                                            contentDescription = stringResource(R.string.cd_weather_icon),
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.size(40.dp),
+                                                        )
+                                                    } else {
+                                                        Icon(painterResource(wIcon), contentDescription = null, tint = lineColor, modifier = Modifier.size(40.dp))
+                                                    }
+                                                    Spacer(Modifier.width(10.dp))
+                                                    if (weatherTempBitmap != null) {
+                                                        Image(
+                                                            bitmap = remember(weatherTempBitmap) { weatherTempBitmap.asImageBitmap() },
+                                                            contentDescription = wTemp,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.width(88.dp).height(44.dp),
+                                                        )
+                                                    } else {
+                                                        Text(wTemp, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 38.sp, color = inkColor)
+                                                    }
+                                                    Spacer(Modifier.width(14.dp))
+                                                    Column {
+                                                        Text(wCity, fontFamily = JetBrainsMonoFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = inkColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(wCond, fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, color = lineColor)
+                                                        Text(wMeta, fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp, color = mutedColor)
+                                                    }
+                                                }
                                             }
                                         }
-                                        Spacer(Modifier.height(2.dp))
                                     }
                                     WidgetType.SYSTEM -> {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

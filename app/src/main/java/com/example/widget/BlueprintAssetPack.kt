@@ -430,6 +430,90 @@ object BlueprintAssetPack {
         return out
     }
 
+    /**
+     * Renders weather temperature (e.g. `29°` or `-4°`) using the exact same imported hollow
+     * digit PNGs (`digit_0.png`..`digit_9.png`) plus a matching hollow wireframe degree ring
+     * (and hollow minus bar for negative values). Returns null if any digit PNG is missing.
+     */
+    fun renderTemperatureDigitsBitmap(
+        context: Context,
+        tempText: String,
+        strokeColor: Int,
+        targetHeightPx: Int = 88,
+    ): Bitmap? {
+        data class Glyph(
+            val kind: Char,
+            val bmp: Bitmap? = null,
+            val widthPx: Int = 0,
+        )
+
+        val glyphs = mutableListOf<Glyph>()
+        var hasDigit = false
+        for (ch in tempText) {
+            when {
+                ch in '0'..'9' -> {
+                    val bmp = decodeKey(context, "digit_$ch") ?: return null
+                    val ratio = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                    val w = (targetHeightPx * ratio).toInt().coerceAtLeast(12)
+                    glyphs.add(Glyph('d', bmp, w))
+                    hasDigit = true
+                }
+                ch == '-' -> {
+                    val w = (targetHeightPx * 0.34f).toInt().coerceAtLeast(12)
+                    glyphs.add(Glyph('-', null, w))
+                }
+                ch == '°' -> {
+                    val w = (targetHeightPx * 0.28f).toInt().coerceAtLeast(12)
+                    glyphs.add(Glyph('°', null, w))
+                }
+            }
+        }
+        if (!hasDigit || glyphs.isEmpty()) return null
+
+        val gap = (targetHeightPx * 0.06f).toInt().coerceAtLeast(2)
+        val totalWidth = glyphs.sumOf { it.widthPx } + gap * (glyphs.size - 1)
+        val out = Bitmap.createBitmap(totalWidth.coerceAtLeast(1), targetHeightPx, Bitmap.Config.ARGB_8888)
+        out.eraseColor(Color.TRANSPARENT)
+
+        val canvas = Canvas(out)
+        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val wireStroke = (targetHeightPx * 0.048f).coerceAtLeast(2f)
+        val wirePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(235, Color.red(strokeColor), Color.green(strokeColor), Color.blue(strokeColor))
+            style = Paint.Style.STROKE
+            strokeWidth = wireStroke
+        }
+
+        var x = 0
+        glyphs.forEachIndexed { idx, glyph ->
+            when (glyph.kind) {
+                'd' -> {
+                    val bmp = glyph.bmp!!
+                    canvas.drawBitmap(bmp, null, Rect(x, 0, x + glyph.widthPx, targetHeightPx), bmpPaint)
+                }
+                '-' -> {
+                    val barH = (targetHeightPx * 0.11f).coerceAtLeast(4f)
+                    val top = targetHeightPx / 2f - barH / 2f
+                    val rect = android.graphics.RectF(
+                        x + wireStroke,
+                        top,
+                        x + glyph.widthPx - wireStroke,
+                        top + barH,
+                    )
+                    canvas.drawRoundRect(rect, barH / 2f, barH / 2f, wirePaint)
+                }
+                '°' -> {
+                    val r = (targetHeightPx * 0.105f).coerceAtLeast(4f)
+                    val cx = x + r + wireStroke
+                    val cy = r + wireStroke + (targetHeightPx * 0.04f)
+                    canvas.drawCircle(cx, cy, r, wirePaint)
+                }
+            }
+            x += glyph.widthPx + if (idx < glyphs.lastIndex) gap else 0
+        }
+        return out
+    }
+
     @DrawableRes
     fun fallbackWeatherIcon(@DrawableRes fallbackRes: Int): Int = fallbackRes
 }
